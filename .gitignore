@@ -1,0 +1,29 @@
+.venv/
+__pycache__/
+node_modules/
+*.log
+*.lnk
+*.key
+*.pem
+launch.wav
+
+.sdk/
+*.p12
+/dist/
+/build/
+/Desktop Hub.spec
+/Desktop Hub.exe
+
+# Local configuration, credentials and generated files
+/apps.json
+/web/dist/
+*.apk
+*.db*
+*.jks
+signing.txt
+.env
+.env.*
+/check-launch.png
+/*-check.jpg
+/*-preview.*
+/rose-legacy.mp4
