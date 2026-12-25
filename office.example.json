@@ -1,0 +1,10 @@
+{
+  "localName": "",
+  "remote": {
+    "name": "",
+    "host": "192.168.1.85",
+    "port": 8790,
+    "token": "",
+    "timeout": 2.0
+  }
+}

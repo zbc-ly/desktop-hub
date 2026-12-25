@@ -87,7 +87,7 @@ class AdbGuard:
         with self._lock:
             return dict(self._state)
 
-    def _run(self, adb_bin, args, timeout=4.0):
+    def _run(self, adb_bin, args, timeout=10.0):
         cmd = [adb_bin, *args]
         return subprocess.run(
             cmd,
@@ -109,6 +109,10 @@ class AdbGuard:
         if open_browser:
             url = f'http://127.0.0.1:{self.port}/'
             self._run(adb_bin, ['-s', serial, 'shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'])
+            if not self.browser_package:
+                app_res = self._run(adb_bin, ['-s', serial, 'shell', 'am', 'start', '-n', 'local.desktophub.office/.Hub'])
+                if app_res.returncode == 0 and 'Error' not in (app_res.stdout + app_res.stderr):
+                    return True, ''
             open_args = ['-s', serial, 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', url]
             if self.browser_package:
                 open_args.extend(['-p', self.browser_package])
@@ -200,6 +204,32 @@ class AdbGuard:
     def reconnect(self, open_browser=True):
         """Force re-establishing reverse tunnel and optionally opening the page."""
         return self.sync_once(force_open=open_browser)
+
+    def sleep_phone(self):
+        """Stop the fullscreen app and put the phone screen to sleep immediately."""
+        with self._lock:
+            adb_bin = self._state.get('adbPath') or find_adb(self.root)
+            if not adb_bin:
+                return False
+            serial = self._state.get('serial')
+            if not serial:
+                try:
+                    res = self._run(adb_bin, ['devices'], timeout=3.0)
+                    serial, state = pick_device(parse_devices(res.stdout), self.preferred_serial)
+                    if state != 'device':
+                        serial = None
+                except Exception:
+                    serial = None
+            if not serial:
+                return False
+            try:
+                self._run(adb_bin, ['-s', serial, 'shell', 'am', 'force-stop', 'local.desktophub.office'], timeout=3.0)
+                self._run(adb_bin, ['-s', serial, 'shell', 'input', 'keyevent', 'KEYCODE_SLEEP'], timeout=3.0)
+                log.info('Put phone %s to sleep', serial)
+                return True
+            except Exception as exc:
+                log.warning('Failed to sleep phone %s: %s', serial, exc)
+                return False
 
     def start(self):
         if self._thread and self._thread.is_alive():

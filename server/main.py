@@ -1,13 +1,16 @@
-"""Local-only FastAPI server for the office USB resource monitor."""
+"""Local-only FastAPI server for the office USB dual-PC & AI status monitor."""
 import asyncio
 import logging
 import time
+from typing import Optional
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
-from . import adb_guard, machine
+from . import adb_guard, launcher, machine, remote
 
 DEFAULT_PORT = 8789
 ALLOWED_HOSTS = {'127.0.0.1', 'localhost'}
@@ -16,10 +19,26 @@ WEB_DIR = machine.ROOT / 'web'
 log = logging.getLogger('desktop_hub.server')
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 guard = adb_guard.AdbGuard(port=DEFAULT_PORT, root=machine.ROOT)
+config = remote.load_config(machine.ROOT)
 
 _sample_lock = asyncio.Lock()
 _snapshot = {}
 _sampled_at = 0.0
+_remote_acked = {}  # app_id -> acked_until_ts
+
+
+class AiEventBody(BaseModel):
+    app: str = Field(default='antigravity', max_length=32)
+    event: str = Field(default='', max_length=32)
+    detail: str = Field(default='', max_length=160)
+    step: Optional[int] = Field(default=None, ge=0, le=9999)
+    progress: Optional[int] = Field(default=None, ge=0, le=100)
+    error: str = Field(default='', max_length=200)
+
+
+class AiAckBody(BaseModel):
+    node: str = Field(default='local', max_length=16)
+    app: str = Field(default='antigravity', max_length=32)
 
 
 class NoCacheStaticFiles(StaticFiles):
@@ -48,12 +67,79 @@ def check_origin(conn, require_origin=False):
     return parsed.scheme == 'http' and parsed.netloc.lower() == host.lower()
 
 
+def _apply_remote_acks(remote_data):
+    ai_map = remote_data.get('ai')
+    if not isinstance(ai_map, dict):
+        return
+    for app_id, state in ai_map.items():
+        if not isinstance(state, dict):
+            continue
+        acked_until = _remote_acked.get(app_id, 0)
+        if state.get('status') in ('done', 'error') and state.get('finishedAt', 0) <= acked_until:
+            state['status'] = 'idle'
+            state['detail'] = '空闲待命'
+            state['progress'] = 0
+
+
+def _build_ai_cards(local_data, remote_data):
+    """Assemble the 3 ordered AI status cards for the right squad panel."""
+    local_ip = local_data.get('ip', '127.0.0.1')
+    local_short = local_data.get('shortIp') or machine.short_ip(local_ip)
+    remote_ip = remote_data.get('ip') or config['remote'].get('host', '192.168.1.85')
+    remote_short = remote_data.get('shortIp') or machine.short_ip(remote_ip)
+    remote_online = bool(remote_data.get('online'))
+
+    local_ag = dict((local_data.get('ai') or {}).get('antigravity') or {})
+    local_ag.setdefault('status', 'idle')
+    local_ag.setdefault('detail', '空闲待命')
+    local_ag['key'] = 'local:antigravity'
+    local_ag['node'] = 'local'
+    local_ag['app'] = 'antigravity'
+    local_ag['nodeLabel'] = local_short
+    local_ag['ip'] = local_ip
+    local_ag['name'] = 'Antigravity'
+
+    cards = [local_ag]
+    for app_id, title in (('antigravity', 'Antigravity'), ('codex', 'Codex')):
+        if remote_online:
+            item = dict((remote_data.get('ai') or {}).get(app_id) or {})
+            item.setdefault('status', 'idle')
+            item.setdefault('detail', '空闲待命')
+        else:
+            item = {
+                'status': 'offline',
+                'detail': f'{remote_ip} 未连接',
+                'step': 0,
+                'progress': 0,
+                'startedAt': 0,
+                'finishedAt': 0,
+                'duration': 0,
+            }
+        item['key'] = f'remote:{app_id}'
+        item['node'] = 'remote'
+        item['app'] = app_id
+        item['nodeLabel'] = remote_short
+        item['ip'] = remote_ip
+        item['name'] = title
+        cards.append(item)
+    return cards
+
+
 async def get_snapshot():
     global _snapshot, _sampled_at
     async with _sample_lock:
         now = time.monotonic()
         if not _snapshot or now - _sampled_at >= 0.9:
-            _snapshot = await asyncio.to_thread(machine.sample)
+            local_task = asyncio.to_thread(machine.sample)
+            remote_task = asyncio.to_thread(remote.fetch_remote, config['remote'])
+            local_data, remote_data = await asyncio.gather(local_task, remote_task)
+            local_data['label'] = config.get('localName') or local_data.get('ip') or '127.0.0.1'
+            _apply_remote_acks(remote_data)
+            merged = dict(local_data)
+            merged['local'] = local_data
+            merged['remote'] = remote_data
+            merged['aiCards'] = _build_ai_cards(local_data, remote_data)
+            _snapshot = merged
             _sampled_at = now
         return dict(_snapshot), _sampled_at
 
@@ -67,9 +153,82 @@ async def health(request: Request):
         'ok': True,
         'port': guard.port,
         'host': data.get('host', ''),
+        'remoteOnline': bool(data.get('remote', {}).get('online')),
+        'bootTime': data.get('bootTime', ''),
+        'aiCards': data.get('aiCards', []),
         'stamp': stamp,
         'adb': guard.snapshot(),
     }
+
+
+@app.post('/api/ai/event')
+async def ai_event(request: Request, body: AiEventBody):
+    global _sampled_at
+    if not check_origin(request, require_origin=True):
+        raise HTTPException(403, 'Invalid origin')
+    state = machine.local_ai.record_event(
+        app_id=body.app,
+        event=body.event,
+        detail=body.detail,
+        step=body.step,
+        progress=body.progress,
+        error=body.error,
+    )
+    _sampled_at = 0.0
+    return {'ok': True, 'state': state}
+
+
+@app.post('/api/ai/ack')
+async def ai_ack(request: Request, body: AiAckBody):
+    global _sampled_at
+    if not check_origin(request, require_origin=True):
+        raise HTTPException(403, 'Invalid origin')
+    if body.node == 'local':
+        machine.local_ai.acknowledge(body.app)
+    else:
+        _remote_acked[body.app.lower()] = int(time.time()) + 2
+    _sampled_at = 0.0
+    return {'ok': True}
+
+
+@app.post('/api/ai/focus')
+async def ai_focus(request: Request, body: AiAckBody):
+    global _sampled_at
+    if not check_origin(request, require_origin=True):
+        raise HTTPException(403, 'Invalid origin')
+    if body.app.lower() not in launcher.ALLOWED_APPS:
+        raise HTTPException(400, '不支持的应用')
+
+    # Also clear any Done/Error highlight when user taps the card to jump to the app
+    if body.node == 'local':
+        machine.local_ai.acknowledge(body.app)
+        result = await asyncio.to_thread(launcher.focus_or_launch, body.app)
+        prefix = config.get('localName') or machine.local_lan_ip()
+    else:
+        _remote_acked[body.app.lower()] = int(time.time()) + 2
+        result = await asyncio.to_thread(remote.focus_remote, config['remote'], body.app)
+        prefix = config.get('remote', {}).get('name') or config.get('remote', {}).get('host', '192.168.1.85')
+
+    _sampled_at = 0.0
+    if not result.get('ok'):
+        raise HTTPException(409, result.get('message', '切换失败'))
+    msg = result.get('message', '已打开')
+    return {'ok': True, 'message': f'{prefix} · {msg}'}
+
+
+@app.post('/api/desktop')
+async def toggle_desktop(request: Request, body: AiAckBody):
+    if not check_origin(request, require_origin=True):
+        raise HTTPException(403, 'Invalid origin')
+    if body.node == 'local':
+        result = await asyncio.to_thread(launcher.show_desktop)
+        prefix = config.get('localName') or machine.local_lan_ip()
+    else:
+        result = await asyncio.to_thread(remote.desktop_remote, config['remote'])
+        prefix = config.get('remote', {}).get('name') or config.get('remote', {}).get('host', '192.168.1.85')
+    if not result.get('ok'):
+        raise HTTPException(409, result.get('message', '操作失败'))
+    return {'ok': True, 'message': f'{prefix} · {result.get("message", "已切换显示桌面")}'}
 
 
 @app.post('/api/adb/open')
@@ -96,11 +255,27 @@ async def stream(ws: WebSocket):
         pass
 
 
+@app.get('/desktop-hub-office.apk')
+async def office_apk(request: Request):
+    if not check_origin(request, require_origin=False):
+        raise HTTPException(403, 'Forbidden host')
+    path = WEB_DIR / 'desktop-hub-office.apk'
+    if not path.is_file():
+        raise HTTPException(404, 'APK not built')
+    return FileResponse(
+        path,
+        media_type='application/vnd.android.package-archive',
+        filename='desktop-hub-office.apk',
+        headers={'Cache-Control': 'no-store'},
+    )
+
+
 app.mount('/', NoCacheStaticFiles(directory=WEB_DIR, html=True), name='web')
 
 
 def configure_guard(port=DEFAULT_PORT, auto_open=True):
-    global guard
+    global guard, config
+    config = remote.load_config(machine.ROOT)
     guard = adb_guard.AdbGuard(port=port, root=machine.ROOT, auto_open=auto_open)
     return guard
 
@@ -109,15 +284,15 @@ if __name__ == '__main__':
     import argparse
     import uvicorn
 
-    parser = argparse.ArgumentParser(description='Desktop Hub Office USB Monitor')
+    parser = argparse.ArgumentParser(description='Desktop Hub Office USB Dual-PC & AI Monitor')
     parser.add_argument('--port', type=int, default=DEFAULT_PORT)
-    parser.add_argument('--no-auto-open', action='store_true', help='Do not auto-open browser on USB connect')
+    parser.add_argument('--no-auto-open', action='store_true', help='Do not auto-open phone app/browser on USB connect')
     parser.add_argument('--no-adb', action='store_true', help='Disable background ADB reverse guard')
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     configure_guard(port=args.port, auto_open=not args.no_auto_open)
-    print(f'Desktop Hub Office | http://127.0.0.1:{args.port}/', flush=True)
+    print(f'Desktop Hub Office | http://127.0.0.1:{args.port}/ | Remote: {remote.remote_url(config["remote"])}', flush=True)
     if not args.no_adb:
         guard.start()
     try:

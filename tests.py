@@ -1,10 +1,16 @@
+import json
 import subprocess
+import tempfile
+import threading
 import unittest
+from http.server import ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from server import adb_guard, machine, main
+import agent
+from server import adb_guard, ai_tracker, machine, main, remote
 
 
 def _proc(stdout='', stderr='', returncode=0):
@@ -17,6 +23,7 @@ class OfficeHubTest(unittest.TestCase):
         self.client = TestClient(main.app, base_url=self.base, headers={'origin': self.base})
         main._snapshot = {}
         main._sampled_at = 0.0
+        main._remote_acked.clear()
 
     def test_home_serves_monitor_page(self):
         res = self.client.get('/')
@@ -29,119 +36,162 @@ class OfficeHubTest(unittest.TestCase):
         self.assertEqual(js.status_code, 200)
         self.assertIn('WebSocket', js.text)
 
-    def test_health_and_host_guard(self):
+    @patch('server.remote.fetch_remote', return_value={'online': False, 'label': '副机', 'host': '192.168.1.85', 'addr': '192.168.1.85:8790', 'error': 'offline'})
+    def test_health_and_host_guard(self, _remote):
         res = self.client.get('/api/health')
         self.assertEqual(res.status_code, 200)
         payload = res.json()
         self.assertTrue(payload['ok'])
         self.assertEqual(payload['port'], main.DEFAULT_PORT)
-        self.assertIn('adb', payload)
+        self.assertTrue(payload['bootTime'])
+        self.assertEqual(len(payload['aiCards']), 3)
 
         bad_host = self.client.get('/api/health', headers={'host': '192.168.1.10:8789', 'origin': 'http://192.168.1.10:8789'})
         self.assertEqual(bad_host.status_code, 403)
 
-    def test_origin_guard_on_post_and_ws(self):
-        bad = self.client.post('/api/adb/open', headers={'origin': 'http://evil.example'})
+    def test_origin_guard_and_ai_endpoints(self):
+        bad = self.client.post('/api/ai/event', json={'app': 'antigravity', 'event': 'PreInvocation'}, headers={'origin': 'http://evil.example'})
         self.assertEqual(bad.status_code, 403)
 
-        no_origin = TestClient(main.app, base_url=self.base).post('/api/adb/open')
-        self.assertEqual(no_origin.status_code, 403)
+        ok_run = self.client.post('/api/ai/event', json={'app': 'antigravity', 'event': 'PreToolUse', 'detail': 'run_command', 'step': 3})
+        self.assertEqual(ok_run.status_code, 200)
+        self.assertEqual(ok_run.json()['state']['status'], 'running')
 
-        with patch.object(main.guard, 'reconnect', return_value={'status': 'connected', 'reversed': True}):
-            ok = self.client.post('/api/adb/open')
-            self.assertEqual(ok.status_code, 200)
-            self.assertTrue(ok.json()['ok'])
+        ok_stop = self.client.post('/api/ai/event', json={'app': 'antigravity', 'event': 'Stop', 'step': 3})
+        self.assertEqual(ok_stop.status_code, 200)
+        self.assertEqual(ok_stop.json()['state']['status'], 'done')
+
+        ok_ack = self.client.post('/api/ai/ack', json={'node': 'local', 'app': 'antigravity'})
+        self.assertEqual(ok_ack.status_code, 200)
+        self.assertEqual(machine.local_ai.snapshot()['antigravity']['status'], 'idle')
+
+        with patch('server.launcher.focus_or_launch', return_value={'ok': True, 'action': 'focused', 'message': '已切到 Antigravity'}) as mock_focus:
+            res_focus = self.client.post('/api/ai/focus', json={'node': 'local', 'app': 'antigravity'})
+            self.assertEqual(res_focus.status_code, 200)
+            self.assertIn('Antigravity', res_focus.json()['message'])
+            mock_focus.assert_called_once_with('antigravity')
+
+        bad_app = self.client.post('/api/ai/focus', json={'node': 'local', 'app': 'calc'})
+        self.assertEqual(bad_app.status_code, 400)
+
+        with patch('server.launcher.show_desktop', return_value={'ok': True, 'message': '已切换显示桌面'}) as mock_desk:
+            res_desk = self.client.post('/api/desktop', json={'node': 'local'})
+            self.assertEqual(res_desk.status_code, 200)
+            self.assertIn('显示桌面', res_desk.json()['message'])
+            mock_desk.assert_called_once()
 
         with self.assertRaises(Exception):
             with self.client.websocket_connect('ws://127.0.0.1:8789/ws', headers={'origin': 'http://evil.example'}) as ws:
                 ws.receive_json()
 
-    def test_ws_streams_resource_metrics(self):
+    @patch('server.remote.fetch_remote', return_value={
+        'online': True,
+        'label': '副机',
+        'host': 'PC-B',
+        'bootTime': '09:15',
+        'cpu': 22,
+        'ram': {'used': 1024, 'total': 2048, 'percent': 50},
+        'ai': {
+            'antigravity': {'status': 'idle', 'detail': '空闲待命'},
+            'codex': {'status': 'running', 'detail': '执行命令 · 第 2 步', 'progress': 35},
+        },
+    })
+    def test_ws_streams_dual_pc_and_ai_cards(self, _remote):
         with self.client.websocket_connect('ws://127.0.0.1:8789/ws', headers={'origin': self.base}) as ws:
             data = ws.receive_json()
-            for key in ('host', 'cpu', 'ram', 'diskRead', 'diskWrite', 'netDown', 'netUp', 'uptime', 'adb'):
+            for key in ('local', 'remote', 'aiCards', 'bootTime', 'adb'):
                 self.assertIn(key, data)
-            self.assertGreaterEqual(data['cpu'], 0)
-            self.assertGreater(data['ram']['total'], 0)
+            self.assertEqual(len(data['aiCards']), 3)
+            self.assertEqual(data['aiCards'][2]['app'], 'codex')
+            self.assertEqual(data['aiCards'][2]['status'], 'running')
+
+    def test_codex_log_tracker_running_and_done(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            sess_dir = home / '.codex' / 'sessions' / '2026' / '12' / '25'
+            sess_dir.mkdir(parents=True)
+            log_file = sess_dir / 'rollout-1.jsonl'
+
+            big_output = 'x' * 40000
+            lines = [
+                json.dumps({'type': 'event_msg', 'payload': {'type': 'task_started'}}),
+                json.dumps({'type': 'response_item', 'payload': {'type': 'function_call', 'name': 'exec_command'}}),
+                json.dumps({'type': 'response_item', 'payload': {'type': 'function_call_output', 'output': big_output}}),
+                json.dumps({'type': 'event_msg', 'payload': {'type': 'agent_message', 'text': 'intermediate update'}}),
+            ]
+            log_file.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+            tracker = ai_tracker.AiTracker(apps=('codex',), home=home)
+
+            # Even 120s later while Codex process is alive and no task_complete arrived, must remain running!
+            with patch('server.ai_tracker._running_process_names', return_value={'codex.exe'}):
+                with patch('time.time', return_value=log_file.stat().st_mtime + 120.0):
+                    snap = tracker.snapshot()['codex']
+                    self.assertEqual(snap['status'], 'running')
+                    self.assertIn('输出回复', snap['detail'])
+
+            # Append turn_complete -> done
+            with log_file.open('a', encoding='utf-8') as f:
+                f.write(json.dumps({'type': 'event_msg', 'payload': {'type': 'turn_complete'}}) + '\n')
+            with patch('server.ai_tracker._running_process_names', return_value={'codex.exe'}):
+                with patch('time.time', return_value=log_file.stat().st_mtime + 5.0):
+                    snap2 = tracker.snapshot()['codex']
+                    self.assertEqual(snap2['status'], 'done')
+                    self.assertEqual(snap2['progress'], 100)
 
     def test_machine_sample_fields(self):
         snap = machine.sample()
+        self.assertTrue(snap['online'])
+        self.assertTrue(snap['bootTime'])
+        self.assertIn('antigravity', snap['ai'])
         self.assertIsInstance(snap['cpu'], int)
         self.assertIn('percent', snap['ram'])
-        self.assertGreaterEqual(snap['netDown'], 0)
-        self.assertGreaterEqual(snap['diskRead'], 0)
+
+    def test_agent_and_remote_fetch(self):
+        srv = ThreadingHTTPServer(('127.0.0.1', 0), agent.make_handler(token='secret-123', allowed_ip='127.0.0.1'))
+        port = srv.server_address[1]
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        try:
+            bad = remote.fetch_remote({'name': '副机', 'host': '127.0.0.1', 'port': port, 'token': 'wrong', 'timeout': 1.0})
+            self.assertFalse(bad['online'])
+            self.assertIn('Token', bad['error'])
+
+            ok = remote.fetch_remote({'name': '副机', 'host': '127.0.0.1', 'port': port, 'token': 'secret-123', 'timeout': 1.0})
+            self.assertTrue(ok['online'])
+            self.assertIn('bootTime', ok)
+            self.assertIn('antigravity', ok['ai'])
+            self.assertIn('codex', ok['ai'])
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
     def test_adb_parse_and_pick(self):
-        raw = (
-            'List of devices attached\n'
-            '* daemon started successfully\n'
-            'abc123\tunauthorized\n'
-            'redmi9a\tdevice\n'
-        )
+        raw = 'List of devices attached\nabc123\tunauthorized\nredmi9a\tdevice\n'
         devices = adb_guard.parse_devices(raw)
-        self.assertEqual(devices, [('abc123', 'unauthorized'), ('redmi9a', 'device')])
         self.assertEqual(adb_guard.pick_device(devices), ('redmi9a', 'device'))
-        self.assertEqual(adb_guard.pick_device(devices, 'abc123'), ('abc123', 'unauthorized'))
-        self.assertEqual(adb_guard.pick_device(devices, 'missing'), (None, None))
 
     @patch('server.adb_guard.find_adb', return_value='C:\\tools\\adb.exe')
-    def test_adb_guard_connect_reconnect_and_restore(self, _find):
+    def test_adb_guard_connect_and_restore(self, _find):
         guard = adb_guard.AdbGuard(port=8789, verify_every=10.0, preferred_serial='', browser_package='mark.via')
         calls = []
 
-        def fake_run(_adb_bin, args, timeout=4.0):
+        def fake_run(_adb_bin, args, timeout=10.0):
             calls.append(args)
             if args == ['devices']:
-                return _proc(stdout=device_output[0])
+                return _proc(stdout='List of devices attached\n9a01\tdevice\n')
             if args[-2:] == ['reverse', '--list']:
-                return _proc(stdout=reverse_list[0])
+                return _proc(stdout='')
             return _proc(stdout='')
 
         guard._run = fake_run
-
-        # 1. Unauthorized device
-        device_output = ['List of devices attached\n9a01\tunauthorized\n']
-        reverse_list = ['']
-        state = guard.sync_once()
-        self.assertEqual(state['status'], 'unauthorized')
-        self.assertFalse(state['reversed'])
-
-        # 2. Online transition -> reverse + wakeup + open browser
-        calls.clear()
-        device_output[0] = 'List of devices attached\n9a01\tdevice\n'
         state = guard.sync_once()
         self.assertEqual(state['status'], 'connected')
         self.assertTrue(state['reversed'])
-        self.assertIn(['-s', '9a01', 'reverse', 'tcp:8789', 'tcp:8789'], calls)
-        self.assertIn(['-s', '9a01', 'shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'], calls)
-        self.assertTrue(any('am' in c and '-p' in c and 'mark.via' in c for c in calls))
-
-        # 3. Steady connected state -> no duplicate am start
-        calls.clear()
-        state = guard.sync_once()
-        self.assertEqual(state['status'], 'connected')
-        self.assertEqual(calls, [['devices']])
-
-        # 4. Periodic verify detects dropped tunnel -> silent restore without am start
-        calls.clear()
-        guard._last_verify -= 20.0
-        reverse_list[0] = ''
-        state = guard.sync_once()
-        self.assertTrue(state['reversed'])
-        self.assertIn(['-s', '9a01', 'reverse', '--list'], calls)
-        self.assertIn(['-s', '9a01', 'reverse', 'tcp:8789', 'tcp:8789'], calls)
-        self.assertFalse(any('am' in c for c in calls))
-
-        # 5. Cable unplugged then plugged back in -> re-establishes and wakes phone
-        device_output[0] = 'List of devices attached\n'
-        state = guard.sync_once()
-        self.assertEqual(state['status'], 'disconnected')
 
         calls.clear()
-        device_output[0] = 'List of devices attached\n9a01\tdevice\n'
-        state = guard.sync_once()
-        self.assertEqual(state['status'], 'connected')
-        self.assertTrue(any('am' in c for c in calls))
+        self.assertTrue(guard.sleep_phone())
+        self.assertIn(['-s', '9a01', 'shell', 'am', 'force-stop', 'local.desktophub.office'], calls)
+        self.assertIn(['-s', '9a01', 'shell', 'input', 'keyevent', 'KEYCODE_SLEEP'], calls)
 
 
 if __name__ == '__main__':

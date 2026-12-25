@@ -1,4 +1,9 @@
-"""Windows system tray launcher for Desktop Hub Office (USB adb reverse)."""
+"""Windows system tray launcher for Desktop Hub Office (USB adb reverse).
+
+Handles Windows shutdown, logoff, sleep, and wake events so the wired phone
+screen automatically turns on when the PC boots/wakes and turns off immediately
+when the PC shuts down or sleeps.
+"""
 import argparse
 import asyncio
 import logging
@@ -23,11 +28,16 @@ sys.excepthook = lambda *exc: logging.error('Desktop Hub Office exception', exc_
 
 import pystray
 import uvicorn
+import win32api
 import win32con as C
 import win32gui
 from PIL import Image, ImageDraw
 
 from server import main
+
+PBT_APMSUSPEND = 0x0004
+PBT_APMRESUMESUSPEND = 0x0007
+PBT_APMRESUMEAUTOMATIC = 0x0012
 
 STATUS_LABELS = {
     'connected': '已连接（USB 隧道就绪）',
@@ -62,17 +72,83 @@ def show_status(port):
     if adb.get('error'):
         lines.append(f'详情：{adb["error"]}')
     lines.append('')
-    lines.append('仅监听 127.0.0.1，不暴露公司局域网端口。')
+    lines.append('开机/唤醒自动亮屏打开，关机/休眠自动熄屏。')
     win32gui.MessageBox(0, '\n'.join(lines), 'Desktop Hub · 工位监控', C.MB_TOPMOST)
 
 
-def open_on_phone():
+def wake_phone():
     def worker():
         state = main.guard.reconnect(open_browser=True)
         if state.get('status') != 'connected':
             msg = state.get('error') or STATUS_LABELS.get(state.get('status'), '连接失败')
             win32gui.MessageBox(0, msg, 'Desktop Hub · 拉起手机失败', C.MB_ICONWARNING | C.MB_TOPMOST)
     threading.Thread(target=worker, daemon=True).start()
+
+
+def sleep_phone_now():
+    threading.Thread(target=main.guard.sleep_phone, daemon=True).start()
+
+
+class PowerWatcher:
+    """Hidden Win32 window listening for PC shutdown, logoff, suspend, and resume."""
+
+    def __init__(self, on_sleep, on_wake, on_shutdown):
+        self._on_sleep = on_sleep
+        self._on_wake = on_wake
+        self._on_shutdown = on_shutdown
+        self._hwnd = None
+        self._thread = None
+
+    def start(self):
+        self._thread = threading.Thread(target=self._run, name='power-watcher', daemon=True)
+        self._thread.start()
+
+    def _wndproc(self, hwnd, msg, wparam, lparam):
+        if msg == C.WM_QUERYENDSESSION:
+            logging.info('Windows shutdown/logoff detected (WM_QUERYENDSESSION) -> sleeping phone')
+            try:
+                self._on_sleep()
+            except Exception:
+                logging.exception('Error sleeping phone on WM_QUERYENDSESSION')
+            return 1
+        if msg == C.WM_ENDSESSION:
+            if wparam:
+                logging.info('Windows session ending (WM_ENDSESSION)')
+                self._on_shutdown()
+            return 0
+        if msg == C.WM_POWERBROADCAST:
+            if wparam == PBT_APMSUSPEND:
+                logging.info('Windows suspending -> sleeping phone')
+                try:
+                    self._on_sleep()
+                except Exception:
+                    logging.exception('Error sleeping phone on suspend')
+            elif wparam in (PBT_APMRESUMESUSPEND, PBT_APMRESUMEAUTOMATIC):
+                logging.info('Windows resumed -> waking phone')
+                threading.Thread(target=self._on_wake, daemon=True).start()
+            return 1
+        return win32gui.DefWindowProc(hwnd, msg, wparam, lparam)
+
+    def _run(self):
+        wc = win32gui.WNDCLASS()
+        wc.hInstance = win32api.GetModuleHandle(None)
+        wc.lpszClassName = f'DesktopHubPowerWatcher_{os.getpid()}'
+        wc.lpfnWndProc = self._wndproc
+        try:
+            atom = win32gui.RegisterClass(wc)
+            self._hwnd = win32gui.CreateWindow(
+                atom, 'DesktopHubPowerWatcher', 0, 0, 0, 0, 0, 0, 0, wc.hInstance, None
+            )
+            win32gui.PumpMessages()
+        except Exception:
+            logging.exception('PowerWatcher failed')
+
+    def stop(self):
+        if self._hwnd:
+            try:
+                win32gui.PostMessage(self._hwnd, C.WM_QUIT, 0, 0)
+            except Exception:
+                pass
 
 
 async def run(port, use_adb=True, auto_open=True):
@@ -93,8 +169,24 @@ async def run(port, use_adb=True, auto_open=True):
         )
     )
 
-    def stop():
+    def stop_with_sleep():
+        if use_adb:
+            main.guard.sleep_phone()
         server.should_exit = True
+
+    def on_wake_resume():
+        if use_adb:
+            # Give USB controller a brief moment after PC resume
+            import time
+            time.sleep(1.5)
+            main.guard.reconnect(open_browser=True)
+
+    watcher = PowerWatcher(
+        on_sleep=lambda: main.guard.sleep_phone() if use_adb else None,
+        on_wake=on_wake_resume,
+        on_shutdown=lambda: setattr(server, 'should_exit', True),
+    )
+    watcher.start()
 
     item = pystray.MenuItem
     icon = pystray.Icon(
@@ -103,9 +195,10 @@ async def run(port, use_adb=True, auto_open=True):
         f'Desktop Hub · 工位监控 (127.0.0.1:{port})',
         pystray.Menu(
             item('查看 USB 连接状态', lambda: show_status(port), default=True),
-            item('重新拉起手机页面', open_on_phone),
+            item('唤醒并打开手机全屏', wake_phone),
+            item('立即熄灭手机屏幕', sleep_phone_now),
             item('在本机浏览器打开', lambda: os.startfile(f'http://127.0.0.1:{port}/')),
-            item('退出中控台', stop),
+            item('退出中控台（同时熄屏）', stop_with_sleep),
         ),
     )
 
@@ -115,6 +208,7 @@ async def run(port, use_adb=True, auto_open=True):
     try:
         await server.serve()
     finally:
+        watcher.stop()
         main.guard.stop()
         icon.stop()
         thread.join(3)

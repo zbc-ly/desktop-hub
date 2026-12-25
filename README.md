@@ -1,48 +1,41 @@
-# Desktop Hub · 工位监控版（`office-usb` 分支）
+# Desktop Hub · 工位双机监控版（`office-usb` 分支）
 
-面向公司工位场景的 **红米 9A + USB（`adb reverse`）** 轻量化电脑资源性能监控面板。
+面向公司工位场景的 **红米 9A + USB（`adb reverse`）双机对称性能监控中控台**。
 
-- **零内网暴露**：后端仅监听 `127.0.0.1:8789`，走 USB 数据线反向隧道，不经过公司局域网、不触发防火墙入站弹窗。
-- **断线自愈**：后台每 3 秒检测 USB 连接状态；插线或 Micro-USB 松动重连后自动重建 `adb reverse tcp:8789 tcp:8789`、唤醒屏幕并拉起手机浏览器。
-- **极简低耗前端**：零构建、原生 HTML + CSS + ES2018 JS，适配红米 9A 20:9（800×360）细长横屏与老版本 Android WebView，纯黑底色、无毛玻璃、1 秒局部刷新。
-- **当前监控指标**：CPU 利用率（核心数/主频/历史曲线）、内存水位（已用/总量/分段条/历史曲线）、实时上下行网速、磁盘实时读写速度与系统盘容量、开机运行时长，以及可选的 NVIDIA GPU 状态（无独显自动隐藏）。
+- **单线 USB 闭环**：红米 9A 通过 USB 数据线连接主力机 `127.0.0.1:8789`，不走手机 Wi-Fi、不暴露主力机局域网端口。
+- **双机聚合监控**：主力机后端自动在局域网内拉取副机（默认 `192.168.1.85:8790`）的只读资源指标，左右 50% / 50% 对称同屏展示；副机离线时优雅降级为待机态，不影响本机监控。
+- **原生横屏真沉浸全屏**：内置 12 KB 轻量原生 Android WebView 套壳（`android/Hub.java`），锁定横屏、隐藏状态栏与导航条、无浏览器地址栏、前台常亮，插线后由 `AdbGuard` 自动唤醒拉起。
+- **监控指标**：CPU（占用/核心/主频/面积波形）、内存（占用/已用与总量/波形与刻度条）、实时上下行网速与磁盘读写（附 12 格动态柱状图）、系统盘容量刻度、主屏刷新率（Hz）、开机运行时长及可选 NVIDIA GPU 状态。
 
-## 快速启动
+## 主力机启动
 
-1. **准备 `adb.exe`**（三选一）：
-   - 将 Android `platform-tools` 解压到项目根目录的 `platform-tools/` 文件夹下；
-   - 或确保系统 `PATH` 中有 `adb`；
-   - 或设置环境变量 `HUB_ADB` 指向 `adb.exe`。
-2. **手机端准备（红米 9A）**：
-   - 开发者选项中开启「USB 调试」与「不锁定屏幕（充电时不休眠）」；
-   - 用带数据传输功能的 Micro-USB 线连接电脑并点击「一律允许此计算机调试」。
-3. **启动电脑端**：
-   - 双击 `start.bat` 启动托盘版（静默常驻右下角托盘，日志写入 `tray.log`）；
-   - 或命令行调试运行：
-     ```powershell
-     .\start.bat --console
-     ```
-   - 本机浏览器可直接访问 `http://127.0.0.1:8789/` 预览。
+1. 确保 `platform-tools/adb.exe` 存在（或在 `PATH` / `HUB_ADB` 中）。
+2. 如需自定义副机 IP、端口或校验 Token，复制 `office.example.json` 为 `office.json` 修改即可（默认指向 `192.168.1.85:8790`）。
+3. 双击 `start.bat` 启动托盘版，或命令行调试：
+   ```powershell
+   .\start.bat --console
+   ```
 
-## 可选环境变量
+## 副机（`192.168.1.85`）部署只读探针
 
-| 变量 | 说明 |
-| --- | --- |
-| `HUB_ADB` | 自定义 `adb.exe` 完整路径 |
-| `HUB_ADB_SERIAL` | 多台安卓设备连接电脑时指定目标设备序列号 |
-| `HUB_ANDROID_PACKAGE` | 指定拉起页面时使用的手机浏览器包名（如 Via 为 `mark.via`） |
-
-## 常用启动参数
+将项目根目录的单个文件 `agent.py` 拷贝到副机上运行（仅依赖 `psutil`）：
 
 ```powershell
-# 控制台模式，自定义端口
-.\.venv\Scripts\python.exe -m server.main --port 8789
+pip install psutil
+python agent.py --port 8790
+```
 
-# 仅本机预览，不启动 ADB 守护线程
-.\.venv\Scripts\python.exe -m server.main --no-adb
+如需加安全限制（可选）：
+```powershell
+python agent.py --port 8790 --token your-secret --allow 主力机局域网IP
+```
+若设置了 `--token`，在主力机 `office.json` 的 `remote.token` 中填入相同值即可。
 
-# 检测到手机后只建隧道，不自动拉起手机浏览器
-.\.venv\Scripts\python.exe tray.py --no-auto-open
+## 重新构建红米 9A 原生全屏 APK
+
+```powershell
+.\.venv\Scripts\python.exe android\build.py
+.\platform-tools\adb.exe install -r web\desktop-hub-office.apk
 ```
 
 ## 运行测试

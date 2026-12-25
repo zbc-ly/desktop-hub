@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
-  <title>Desktop Hub · 工位性能监控</title>
+  <meta name="theme-color" content="#05070b">
+  <title>Desktop Hub · 双机与 AI 出击看板</title>
   <link rel="icon" href="/hub.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -13,130 +13,191 @@
     <header class="topbar">
       <div class="brand">
         <span class="slashes" aria-hidden="true"></span>
-        <span class="title">DESKTOP HUB</span>
-        <span id="host-name" class="host">--</span>
+        <span class="brand-name">DESKTOP HUB</span>
       </div>
-      <div class="uptime" id="uptime">UP --:--:--</div>
-      <div class="status-group">
+      <button id="clock-pill" class="clock-pill" type="button" title="切换专注时钟">
+        <strong id="clock-hms" class="clock-hms">--:--:--</strong>
+        <span id="clock-date" class="clock-date">--/-- 星期-</span>
+      </button>
+      <div class="bar-right">
         <span class="conn">
           <i id="conn-dot" class="dot"></i>
           <span id="conn-text">连接中</span>
         </span>
-        <span id="clock" class="clock">--:--:--</span>
-        <button id="fs-btn" class="fs-btn" type="button" title="切换全屏" aria-label="切换全屏">全屏</button>
+        <button id="fs-btn" class="fs-btn" type="button" aria-label="切换全屏">全屏</button>
       </div>
     </header>
 
-    <main id="grid" class="grid">
-      <section class="card card-cpu" id="card-cpu">
-        <div class="card-head">
-          <span class="label">CPU</span>
-          <span id="cpu-meta" class="meta">--</span>
-        </div>
-        <div class="big-row">
-          <span id="cpu-val" class="big-num accent-cpu">--</span>
-          <span class="unit">%</span>
-        </div>
-        <svg class="spark" viewBox="0 0 240 68" preserveAspectRatio="none" aria-hidden="true">
-          <line x1="0" y1="17" x2="240" y2="17" class="grid-line"></line>
-          <line x1="0" y1="34" x2="240" y2="34" class="grid-line"></line>
-          <line x1="0" y1="51" x2="240" y2="51" class="grid-line"></line>
-          <polyline id="cpu-line" class="spark-line accent-cpu" points=""></polyline>
-        </svg>
-        <div class="bar-track">
-          <div id="cpu-bar" class="bar-fill bg-cpu"></div>
-        </div>
+    <main class="main">
+      <!-- Left: Dual IP Ring-Gauge Hardware Dock -->
+      <section class="left-col" aria-label="双机硬件监控">
+        <article class="pc pc-a" id="pc-local">
+          <div class="pc-head">
+            <div class="ip-wrap">
+              <strong id="local-short" class="ip-short">.--</strong>
+              <span id="local-full" class="ip-full">--</span>
+            </div>
+            <button id="local-desk-btn" class="desk-ico" type="button" title="显示桌面" aria-label="显示桌面">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>
+            </button>
+          </div>
+
+          <div id="local-body" class="pc-body">
+            <div class="rings">
+              <div class="ring-item">
+                <svg class="ring-svg" viewBox="0 0 56 56" aria-hidden="true">
+                  <circle cx="28" cy="28" r="22" class="ring-bg"></circle>
+                  <circle id="local-cpu-arc" cx="28" cy="28" r="22" class="ring-arc arc-cpu" stroke-dasharray="138.23" stroke-dashoffset="138.23" transform="rotate(-90 28 28)"></circle>
+                  <text id="local-cpu-val" x="28" y="32" text-anchor="middle" class="ring-txt txt-cpu">--%</text>
+                </svg>
+                <div class="ring-meta">
+                  <b>CPU</b>
+                  <strong id="local-cpu-freq">-- GHz</strong>
+                  <span id="local-cpu-cores">--</span>
+                </div>
+              </div>
+              <div class="ring-item">
+                <svg class="ring-svg" viewBox="0 0 56 56" aria-hidden="true">
+                  <circle cx="28" cy="28" r="22" class="ring-bg"></circle>
+                  <circle id="local-ram-arc" cx="28" cy="28" r="22" class="ring-arc arc-ram" stroke-dasharray="138.23" stroke-dashoffset="138.23" transform="rotate(-90 28 28)"></circle>
+                  <text id="local-ram-val" x="28" y="32" text-anchor="middle" class="ring-txt txt-ram">--%</text>
+                </svg>
+                <div class="ring-meta">
+                  <b>RAM</b>
+                  <strong id="local-ram-used">-- G</strong>
+                  <span id="local-ram-total">/ --G</span>
+                </div>
+              </div>
+            </div>
+            <div class="pc-foot">
+              <span id="local-boot" class="boot">开机时间 --:--</span>
+              <span class="io">↓<b id="local-net-down">--</b> · W<b id="local-disk-write">--</b></span>
+            </div>
+          </div>
+          <div id="local-offline" class="pc-offline" hidden>等待连接…</div>
+        </article>
+
+        <article class="pc pc-b" id="pc-remote">
+          <div class="pc-head">
+            <div class="ip-wrap">
+              <strong id="remote-short" class="ip-short">.85</strong>
+              <span id="remote-full" class="ip-full">192.168.1.85</span>
+            </div>
+            <button id="remote-desk-btn" class="desk-ico" type="button" title="显示桌面" aria-label="显示桌面">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>
+            </button>
+          </div>
+
+          <div id="remote-body" class="pc-body" hidden>
+            <div class="rings">
+              <div class="ring-item">
+                <svg class="ring-svg" viewBox="0 0 56 56" aria-hidden="true">
+                  <circle cx="28" cy="28" r="22" class="ring-bg"></circle>
+                  <circle id="remote-cpu-arc" cx="28" cy="28" r="22" class="ring-arc arc-cpu" stroke-dasharray="138.23" stroke-dashoffset="138.23" transform="rotate(-90 28 28)"></circle>
+                  <text id="remote-cpu-val" x="28" y="32" text-anchor="middle" class="ring-txt txt-cpu">--%</text>
+                </svg>
+                <div class="ring-meta">
+                  <b>CPU</b>
+                  <strong id="remote-cpu-freq">-- GHz</strong>
+                  <span id="remote-cpu-cores">--</span>
+                </div>
+              </div>
+              <div class="ring-item">
+                <svg class="ring-svg" viewBox="0 0 56 56" aria-hidden="true">
+                  <circle cx="28" cy="28" r="22" class="ring-bg"></circle>
+                  <circle id="remote-ram-arc" cx="28" cy="28" r="22" class="ring-arc arc-ram" stroke-dasharray="138.23" stroke-dashoffset="138.23" transform="rotate(-90 28 28)"></circle>
+                  <text id="remote-ram-val" x="28" y="32" text-anchor="middle" class="ring-txt txt-ram">--%</text>
+                </svg>
+                <div class="ring-meta">
+                  <b>RAM</b>
+                  <strong id="remote-ram-used">-- G</strong>
+                  <span id="remote-ram-total">/ --G</span>
+                </div>
+              </div>
+            </div>
+            <div class="pc-foot">
+              <span id="remote-boot" class="boot">开机时间 --:--</span>
+              <span class="io">↓<b id="remote-net-down">--</b> · W<b id="remote-disk-write">--</b></span>
+            </div>
+          </div>
+          <div id="remote-offline" class="pc-offline">
+            <span id="remote-off-msg">192.168.1.85 · 等待连接</span>
+          </div>
+        </article>
       </section>
 
-      <section class="card card-ram" id="card-ram">
-        <div class="card-head">
-          <span class="label">内存</span>
-          <span id="ram-detail" class="meta">-- / -- GB</span>
-        </div>
-        <div class="big-row">
-          <span id="ram-val" class="big-num accent-ram">--</span>
-          <span class="unit">%</span>
-        </div>
-        <svg class="spark" viewBox="0 0 240 68" preserveAspectRatio="none" aria-hidden="true">
-          <line x1="0" y1="17" x2="240" y2="17" class="grid-line"></line>
-          <line x1="0" y1="34" x2="240" y2="34" class="grid-line"></line>
-          <line x1="0" y1="51" x2="240" y2="51" class="grid-line"></line>
-          <polyline id="ram-line" class="spark-line accent-ram" points=""></polyline>
-        </svg>
-        <div class="segments" id="ram-segs" aria-hidden="true"></div>
-      </section>
+      <!-- Right: 3 Tall Anime Squad Cards with Multi-Frame Animated WebP -->
+      <section class="squad" id="ai-board" aria-label="AI 出击状态看板">
+        <article class="card st-idle" id="ai-0" data-node="local" data-app="antigravity">
+          <div class="speed-bg" aria-hidden="true"></div>
+          <div class="c-head">
+            <span class="c-ip" id="ai-0-ip">.--</span>
+            <span class="c-badge" id="ai-0-badge">待机中</span>
+          </div>
+          <div class="hero-art">
+            <img id="ai-0-img" src="/sprites/gemini-idle.webp" alt="Gemini 娘">
+            <span class="bubble" id="ai-0-bubble">zZ 摸鱼中</span>
+          </div>
+          <div class="c-foot">
+            <div class="c-title-row">
+              <strong class="c-name" id="ai-0-name">Antigravity</strong>
+              <span class="c-time" id="ai-0-timer">--</span>
+            </div>
+            <div class="c-sub" id="ai-0-detail">空闲待命 · 点击打开</div>
+            <div class="bar"><i id="ai-0-bar"></i></div>
+          </div>
+        </article>
 
-      <section class="card card-io">
-        <div class="io-block">
-          <div class="card-head">
-            <span class="label">网络速率</span>
-            <span class="meta">实时</span>
+        <article class="card st-idle" id="ai-1" data-node="remote" data-app="antigravity">
+          <div class="speed-bg" aria-hidden="true"></div>
+          <div class="c-head">
+            <span class="c-ip" id="ai-1-ip">.85</span>
+            <span class="c-badge" id="ai-1-badge">待机中</span>
           </div>
-          <div class="io-pair">
-            <div class="io-item">
-              <span class="io-tag down">↓ 下行</span>
-              <strong id="net-down" class="io-val">--</strong>
-            </div>
-            <div class="io-item">
-              <span class="io-tag up">↑ 上行</span>
-              <strong id="net-up" class="io-val">--</strong>
-            </div>
+          <div class="hero-art">
+            <img id="ai-1-img" src="/sprites/gemini-idle.webp" alt="Gemini 娘">
+            <span class="bubble" id="ai-1-bubble">zZ 摸鱼中</span>
           </div>
-        </div>
+          <div class="c-foot">
+            <div class="c-title-row">
+              <strong class="c-name" id="ai-1-name">Antigravity</strong>
+              <span class="c-time" id="ai-1-timer">--</span>
+            </div>
+            <div class="c-sub" id="ai-1-detail">空闲待命 · 点击打开</div>
+            <div class="bar"><i id="ai-1-bar"></i></div>
+          </div>
+        </article>
 
-        <div class="divider"></div>
-
-        <div class="io-block">
-          <div class="card-head">
-            <span class="label">磁盘读写</span>
-            <span id="disk-mount" class="meta">C:</span>
+        <article class="card st-idle" id="ai-2" data-node="remote" data-app="codex">
+          <div class="speed-bg" aria-hidden="true"></div>
+          <div class="c-head">
+            <span class="c-ip" id="ai-2-ip">.85</span>
+            <span class="c-badge" id="ai-2-badge">待机中</span>
           </div>
-          <div class="io-pair">
-            <div class="io-item">
-              <span class="io-tag read">R 读取</span>
-              <strong id="disk-read" class="io-val">--</strong>
+          <div class="hero-art">
+            <img id="ai-2-img" src="/sprites/gpt-idle.webp" alt="GPT 白龙娘">
+            <span class="bubble" id="ai-2-bubble">zZ 摸鱼中</span>
+          </div>
+          <div class="c-foot">
+            <div class="c-title-row">
+              <strong class="c-name" id="ai-2-name">Codex</strong>
+              <span class="c-time" id="ai-2-timer">--</span>
             </div>
-            <div class="io-item">
-              <span class="io-tag write">W 写入</span>
-              <strong id="disk-write" class="io-val">--</strong>
-            </div>
+            <div class="c-sub" id="ai-2-detail">空闲待命 · 点击打开</div>
+            <div class="bar"><i id="ai-2-bar"></i></div>
           </div>
-          <div class="disk-space">
-            <div class="disk-row">
-              <span id="disk-text">容量 --</span>
-              <span id="disk-pct">--%</span>
-            </div>
-            <div class="bar-track slim">
-              <div id="disk-bar" class="bar-fill bg-disk"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="card card-gpu" id="card-gpu" hidden>
-        <div class="card-head">
-          <span class="label">GPU</span>
-          <span id="gpu-temp" class="meta">--°C</span>
-        </div>
-        <div class="big-row">
-          <span id="gpu-val" class="big-num accent-gpu">--</span>
-          <span class="unit">%</span>
-        </div>
-        <svg class="spark" viewBox="0 0 240 68" preserveAspectRatio="none" aria-hidden="true">
-          <line x1="0" y1="34" x2="240" y2="34" class="grid-line"></line>
-          <polyline id="gpu-line" class="spark-line accent-gpu" points=""></polyline>
-        </svg>
-        <div class="disk-space">
-          <div class="disk-row">
-            <span>显存</span>
-            <span id="vram-text">-- / -- GB</span>
-          </div>
-          <div class="bar-track slim">
-            <div id="vram-bar" class="bar-fill bg-gpu"></div>
-          </div>
-        </div>
+        </article>
       </section>
     </main>
+
+    <!-- Focus Clock Screensaver Overlay (tap top clock pill to toggle) -->
+    <div id="zen-clock" class="zen-clock" hidden>
+      <strong id="zen-hm" class="zen-hm">--:--</strong>
+      <div id="zen-date" class="zen-date">--月--日 星期-</div>
+      <span class="zen-hint">轻触任意位置返回监控</span>
+    </div>
+
+    <div id="toast" class="toast" role="status" hidden></div>
   </div>
   <script src="/app.js"></script>
 </body>

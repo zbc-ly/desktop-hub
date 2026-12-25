@@ -1,83 +1,54 @@
 (function () {
   'use strict';
 
-  var HISTORY_LIMIT = 40;
-  var SEG_COUNT = 20;
-  var cpuHistory = [];
-  var ramHistory = [];
-  var gpuHistory = [];
+  var RING_CIRC = 138.23; // 2 * PI * 22
+  var WEEKDAYS = '日一二三四五六';
+
+  var SPRITE_URLS = [
+    '/sprites/gemini-idle.webp',
+    '/sprites/gemini-running.webp',
+    '/sprites/gemini-done.webp',
+    '/sprites/gpt-idle.webp',
+    '/sprites/gpt-running.webp',
+    '/sprites/gpt-done.webp'
+  ];
+  for (var p = 0; p < SPRITE_URLS.length; p++) {
+    var preload = new Image();
+    preload.src = SPRITE_URLS[p];
+  }
 
   var ws = null;
   var lastBeat = 0;
   var reconnectTimer = null;
-  var wakeLock = null;
+  var toastTimer = null;
+  var prevAiStatus = {};
 
   function $(id) {
     return document.getElementById(id);
-  }
-
-  var els = {
-    app: $('app'),
-    grid: $('grid'),
-    host: $('host-name'),
-    uptime: $('uptime'),
-    connDot: $('conn-dot'),
-    connText: $('conn-text'),
-    clock: $('clock'),
-    fsBtn: $('fs-btn'),
-    cpuMeta: $('cpu-meta'),
-    cpuVal: $('cpu-val'),
-    cpuLine: $('cpu-line'),
-    cpuBar: $('cpu-bar'),
-    ramDetail: $('ram-detail'),
-    ramVal: $('ram-val'),
-    ramLine: $('ram-line'),
-    ramSegs: $('ram-segs'),
-    netDown: $('net-down'),
-    netUp: $('net-up'),
-    diskMount: $('disk-mount'),
-    diskRead: $('disk-read'),
-    diskWrite: $('disk-write'),
-    diskText: $('disk-text'),
-    diskPct: $('disk-pct'),
-    diskBar: $('disk-bar'),
-    cardGpu: $('card-gpu'),
-    gpuTemp: $('gpu-temp'),
-    gpuVal: $('gpu-val'),
-    gpuLine: $('gpu-line'),
-    vramText: $('vram-text'),
-    vramBar: $('vram-bar')
-  };
-
-  // Pre-build 20 RAM segment elements once.
-  var ramSegNodes = [];
-  for (var i = 0; i < SEG_COUNT; i++) {
-    var seg = document.createElement('i');
-    els.ramSegs.appendChild(seg);
-    ramSegNodes.push(seg);
   }
 
   function pad(n) {
     return n < 10 ? '0' + n : String(n);
   }
 
-  function formatUptime(sec) {
-    if (typeof sec !== 'number' || sec < 0) return 'UP --:--:--';
-    var h = Math.floor(sec / 3600);
-    var m = Math.floor((sec % 3600) / 60);
+  function formatDuration(sec) {
+    if (typeof sec !== 'number' || sec < 0) return '00:00';
+    var m = Math.floor(sec / 60);
     var s = Math.floor(sec % 60);
-    return 'UP ' + pad(h) + ':' + pad(m) + ':' + pad(s);
+    return pad(m) + ':' + pad(s);
+  }
+
+  function formatClockHm(unixSec) {
+    if (!unixSec) return '';
+    var d = new Date(unixSec * 1000);
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
   }
 
   function formatRate(bytesPerSec) {
     if (typeof bytesPerSec !== 'number' || !isFinite(bytesPerSec)) return '--';
-    if (bytesPerSec >= 1048576) {
-      return (bytesPerSec / 1048576).toFixed(1) + ' MB/s';
-    }
-    if (bytesPerSec >= 1024) {
-      return Math.round(bytesPerSec / 1024) + ' KB/s';
-    }
-    return Math.round(bytesPerSec) + ' B/s';
+    if (bytesPerSec >= 1048576) return (bytesPerSec / 1048576).toFixed(1) + 'M';
+    if (bytesPerSec >= 1024) return Math.round(bytesPerSec / 1024) + 'K';
+    return Math.round(bytesPerSec) + 'B';
   }
 
   function formatGB(bytes) {
@@ -91,138 +62,273 @@
     return Math.round(v);
   }
 
-  function levelClass(pct, baseClass) {
-    if (pct >= 90) return 'level-high';
-    if (pct >= 75) return 'level-warn';
-    return baseClass;
+  function setRing(arcEl, txtEl, pct, baseArc, baseTxt) {
+    var offset = RING_CIRC * (1 - pct / 100);
+    arcEl.setAttribute('stroke-dashoffset', offset.toFixed(2));
+    txtEl.textContent = pct + '%';
+    var arcCls = pct >= 90 ? 'arc-high' : pct >= 75 ? 'arc-warn' : baseArc;
+    var txtCls = pct >= 90 ? 'txt-high' : pct >= 75 ? 'txt-warn' : baseTxt;
+    arcEl.setAttribute('class', 'ring-arc ' + arcCls);
+    txtEl.setAttribute('class', 'ring-txt ' + txtCls);
   }
 
-  function barClass(pct, baseClass) {
-    if (pct >= 90) return 'bg-high';
-    if (pct >= 75) return 'bg-warn';
-    return baseClass;
+  function createPcView(prefix) {
+    var el = {
+      card: $('pc-' + prefix),
+      shortIp: $(prefix + '-short'),
+      fullIp: $(prefix + '-full'),
+      body: $(prefix + '-body'),
+      offline: $(prefix + '-offline'),
+      offMsg: $(prefix + '-off-msg'),
+      cpuArc: $(prefix + '-cpu-arc'),
+      cpuVal: $(prefix + '-cpu-val'),
+      cpuFreq: $(prefix + '-cpu-freq'),
+      cpuCores: $(prefix + '-cpu-cores'),
+      ramArc: $(prefix + '-ram-arc'),
+      ramVal: $(prefix + '-ram-val'),
+      ramUsed: $(prefix + '-ram-used'),
+      ramTotal: $(prefix + '-ram-total'),
+      boot: $(prefix + '-boot'),
+      netDown: $(prefix + '-net-down'),
+      diskWrite: $(prefix + '-disk-write')
+    };
+
+    return {
+      update: function (data) {
+        if (!data) return { cpu: 0, ram: 0 };
+
+        var ip = data.ip || data.host || '--';
+        var shortIp = data.shortIp || ip;
+        el.shortIp.textContent = shortIp;
+
+        if (!data.online) {
+          el.card.classList.add('is-offline');
+          el.fullIp.textContent = ip + ' · 离线';
+          el.body.hidden = true;
+          el.offline.hidden = false;
+          if (el.offMsg) el.offMsg.textContent = ip + ' · ' + (data.error || '离线');
+          return { cpu: 0, ram: 0 };
+        }
+
+        el.card.classList.remove('is-offline');
+        var hzPart = (data.display && data.display.hz) ? (' · ' + data.display.hz + 'Hz') : '';
+        el.fullIp.textContent = ip + hzPart;
+        el.body.hidden = false;
+        el.offline.hidden = true;
+
+        var cpu = clampPct(data.cpu);
+        setRing(el.cpuArc, el.cpuVal, cpu, 'arc-cpu', 'txt-cpu');
+        el.cpuFreq.textContent = data.cpuFreq ? ((data.cpuFreq / 1000).toFixed(1) + ' GHz') : '-- GHz';
+        el.cpuCores.textContent = data.cpuCores ? (data.cpuCores + 'T') : '--';
+
+        var ramPct = 0;
+        if (data.ram) {
+          ramPct = clampPct(data.ram.percent);
+          setRing(el.ramArc, el.ramVal, ramPct, 'arc-ram', 'txt-ram');
+          el.ramUsed.textContent = formatGB(data.ram.used) + ' G';
+          el.ramTotal.textContent = '/ ' + Math.round(data.ram.total / 1073741824) + 'G';
+        }
+
+        el.boot.textContent = '开机时间 ' + (data.bootTime || '--:--');
+        el.netDown.textContent = formatRate(data.netDown);
+        el.diskWrite.textContent = formatRate(data.diskWrite);
+        return { cpu: cpu, ram: ramPct };
+      }
+    };
   }
 
-  function pushHistory(list, value) {
-    list.push(clampPct(value));
-    if (list.length > HISTORY_LIMIT) {
-      list.shift();
-    }
+  var aiSlots = [0, 1, 2].map(function (idx) {
+    var card = $('ai-' + idx);
+    var slot = {
+      card: card,
+      ip: $('ai-' + idx + '-ip'),
+      badge: $('ai-' + idx + '-badge'),
+      img: $('ai-' + idx + '-img'),
+      bubble: $('ai-' + idx + '-bubble'),
+      name: $('ai-' + idx + '-name'),
+      timer: $('ai-' + idx + '-timer'),
+      detail: $('ai-' + idx + '-detail'),
+      bar: $('ai-' + idx + '-bar'),
+      lastSprite: '',
+      data: null
+    };
+    card.addEventListener('click', function () {
+      var node = (slot.data && slot.data.node) || card.getAttribute('data-node') || 'local';
+      var app = (slot.data && slot.data.app) || card.getAttribute('data-app') || 'antigravity';
+      focusAiApp(node, app);
+    });
+    return slot;
+  });
+
+  function spriteFor(appId, status) {
+    var charName = appId === 'codex' ? 'gpt' : 'gemini';
+    var pose = 'idle';
+    if (status === 'running') pose = 'running';
+    else if (status === 'done') pose = 'done';
+    return '/sprites/' + charName + '-' + pose + '.webp';
   }
 
-  function renderSpark(poly, list) {
-    if (!list.length) {
-      poly.setAttribute('points', '');
-      return;
-    }
-    var w = 240;
-    var h = 68;
-    var step = w / (HISTORY_LIMIT - 1);
-    var parts = [];
-    for (var idx = 0; idx < list.length; idx++) {
-      var x = w - (list.length - 1 - idx) * step;
-      var y = h - 4 - (list[idx] / 100) * (h - 8);
-      parts.push(x.toFixed(1) + ',' + y.toFixed(1));
-    }
-    poly.setAttribute('points', parts.join(' '));
+  function showToast(msg, isError) {
+    var t = $('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.className = isError ? 'toast err' : 'toast';
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      t.hidden = true;
+    }, 1800);
   }
+
+  function focusAiApp(node, app) {
+    fetch('/api/ai/focus', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ node: node, app: app })
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.detail || '切换失败');
+        showToast(data.message || '已切换应用', false);
+      });
+    }).catch(function (err) {
+      showToast(err.message || '无法打开软件', true);
+    });
+  }
+
+  function toggleDesktop(node) {
+    fetch('/api/desktop', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ node: node, app: 'desktop' })
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        if (!res.ok) throw new Error(data.detail || '切换失败');
+        showToast(data.message || '已切换显示桌面', false);
+      });
+    }).catch(function (err) {
+      showToast(err.message || '无法显示桌面', true);
+    });
+  }
+
+  function triggerVibrate() {
+    try {
+      if (navigator.vibrate) navigator.vibrate([65, 45, 65]);
+    } catch (e) {}
+  }
+
+  function renderAiCards(cards) {
+    var list = cards || [];
+    var hasDone = false;
+    var hasError = false;
+    var nowSec = Math.floor(Date.now() / 1000);
+
+    for (var i = 0; i < aiSlots.length; i++) {
+      var slot = aiSlots[i];
+      var item = list[i];
+      if (!item) continue;
+      slot.data = item;
+
+      var key = item.key || String(i);
+      var status = item.status || 'idle';
+      var prev = prevAiStatus[key];
+      if (prev === 'running' && (status === 'done' || status === 'error')) {
+        triggerVibrate();
+      }
+      prevAiStatus[key] = status;
+
+      var spriteUrl = spriteFor(item.app, status);
+      if (slot.lastSprite !== spriteUrl) {
+        slot.img.src = spriteUrl;
+        slot.lastSprite = spriteUrl;
+      }
+
+      slot.ip.textContent = item.nodeLabel || item.ip || '--';
+      slot.name.textContent = item.name || item.app;
+      slot.card.className = 'card st-' + status;
+
+      if (status === 'running') {
+        var elapsed = item.startedAt ? Math.max(0, nowSec - item.startedAt) : (item.duration || 0);
+        var pct = clampPct(item.progress || 20);
+        slot.badge.textContent = '奔跑中';
+        slot.bubble.textContent = item.app === 'codex' ? '起舞编码⚡' : '冲刺中⚡';
+        slot.timer.textContent = formatDuration(elapsed);
+        slot.detail.textContent = item.detail || '正在处理任务…';
+        slot.bar.style.width = Math.max(14, pct) + '%';
+      } else if (status === 'done') {
+        hasDone = true;
+        slot.badge.textContent = '已完成';
+        slot.bubble.textContent = '搞定啦 ✦';
+        slot.timer.textContent = item.duration ? formatDuration(item.duration) : '刚刚';
+        slot.detail.textContent = (item.detail || '本轮已完成') + ' · 点击查看';
+        slot.bar.style.width = '100%';
+      } else if (status === 'error') {
+        hasError = true;
+        slot.badge.textContent = '已中断';
+        slot.bubble.textContent = '出状况!';
+        slot.timer.textContent = item.duration ? formatDuration(item.duration) : '--';
+        slot.detail.textContent = (item.detail || '执行异常') + ' · 点击查看';
+        slot.bar.style.width = '100%';
+      } else if (status === 'offline') {
+        slot.badge.textContent = '未启动';
+        slot.bubble.textContent = '离线';
+        slot.timer.textContent = '--';
+        slot.detail.textContent = '点击启动软件';
+        slot.bar.style.width = '0%';
+      } else {
+        var lastHm = formatClockHm(item.finishedAt);
+        slot.badge.textContent = '待机中';
+        slot.bubble.textContent = 'zZ 摸鱼中';
+        slot.timer.textContent = lastHm || '待命';
+        slot.detail.textContent = '空闲待命 · 点击打开';
+        slot.bar.style.width = '0%';
+      }
+    }
+
+    return { hasDone: hasDone, hasError: hasError };
+  }
+
+  var appEl = $('app');
+  var connDot = $('conn-dot');
+  var connText = $('conn-text');
+  var clockHms = $('clock-hms');
+  var clockDate = $('clock-date');
+  var zenClock = $('zen-clock');
+  var zenHm = $('zen-hm');
+  var zenDate = $('zen-date');
+  var fsBtn = $('fs-btn');
+
+  var localView = createPcView('local');
+  var remoteView = createPcView('remote');
 
   function setOnline(state) {
     if (state === 'online') {
-      els.connDot.className = 'dot online';
-      els.connText.textContent = '已连接';
+      connDot.className = 'dot online';
+      connText.textContent = 'USB · 127.0.0.1';
     } else if (state === 'offline') {
-      els.connDot.className = 'dot offline';
-      els.connText.textContent = '重连中';
+      connDot.className = 'dot offline';
+      connText.textContent = '重连中';
     } else {
-      els.connDot.className = 'dot';
-      els.connText.textContent = '连接中';
+      connDot.className = 'dot';
+      connText.textContent = '连接中';
     }
   }
 
   function render(data) {
-    if (data.host) {
-      els.host.textContent = data.host;
-    }
-    els.uptime.textContent = formatUptime(data.uptime);
+    var l = localView.update(data.local || data);
+    var r = remoteView.update(data.remote);
+    var ai = renderAiCards(data.aiCards || []);
 
-    // CPU
-    var cpu = clampPct(data.cpu);
-    els.cpuVal.textContent = String(cpu);
-    els.cpuVal.className = 'big-num ' + levelClass(cpu, 'accent-cpu');
-    els.cpuLine.setAttribute('class', 'spark-line ' + levelClass(cpu, 'accent-cpu'));
-    els.cpuBar.className = 'bar-fill ' + barClass(cpu, 'bg-cpu');
-    els.cpuBar.style.width = cpu + '%';
+    var maxCpu = Math.max(l.cpu, r.cpu);
+    var maxRam = Math.max(l.ram, r.ram);
 
-    var metaParts = [];
-    if (data.cpuCores) metaParts.push(data.cpuCores + 'T');
-    if (data.cpuFreq) metaParts.push((data.cpuFreq / 1000).toFixed(2) + ' GHz');
-    els.cpuMeta.textContent = metaParts.join(' · ') || '--';
-
-    pushHistory(cpuHistory, cpu);
-    renderSpark(els.cpuLine, cpuHistory);
-
-    // RAM
-    var ramPct = 0;
-    if (data.ram) {
-      ramPct = clampPct(data.ram.percent);
-      els.ramVal.textContent = String(ramPct);
-      els.ramVal.className = 'big-num ' + levelClass(ramPct, 'accent-ram');
-      els.ramLine.setAttribute('class', 'spark-line ' + levelClass(ramPct, 'accent-ram'));
-      els.ramDetail.textContent = formatGB(data.ram.used) + ' / ' + Math.round(data.ram.total / 1073741824) + ' GB';
-
-      var litCount = Math.round((ramPct / 100) * SEG_COUNT);
-      var litClass = ramPct >= 90 ? 'lit-high' : ramPct >= 75 ? 'lit-warn' : 'lit';
-      for (var s = 0; s < SEG_COUNT; s++) {
-        ramSegNodes[s].className = s < litCount ? litClass : '';
-      }
-      pushHistory(ramHistory, ramPct);
-      renderSpark(els.ramLine, ramHistory);
-    }
-
-    // Network & Disk IO
-    els.netDown.textContent = formatRate(data.netDown);
-    els.netUp.textContent = formatRate(data.netUp);
-    els.diskRead.textContent = formatRate(data.diskRead);
-    els.diskWrite.textContent = formatRate(data.diskWrite);
-
-    if (data.disk) {
-      var diskPct = clampPct(data.disk.percent);
-      els.diskMount.textContent = data.disk.mount || 'C:';
-      els.diskText.textContent = formatGB(data.disk.used) + ' / ' + Math.round(data.disk.total / 1073741824) + ' GB';
-      els.diskPct.textContent = diskPct + '%';
-      els.diskBar.style.width = diskPct + '%';
-      els.diskBar.className = 'bar-fill ' + barClass(diskPct, 'bg-disk');
-    }
-
-    // Optional GPU
-    if (data.gpu) {
-      if (els.cardGpu.hidden) {
-        els.cardGpu.hidden = false;
-        els.grid.classList.add('has-gpu');
-      }
-      var gpuUtil = clampPct(data.gpu.util);
-      els.gpuVal.textContent = String(gpuUtil);
-      els.gpuTemp.textContent = typeof data.gpu.temp === 'number' ? data.gpu.temp + '°C' : '--°C';
-      pushHistory(gpuHistory, gpuUtil);
-      renderSpark(els.gpuLine, gpuHistory);
-      if (data.gpu.vram) {
-        var vPct = clampPct(data.gpu.vram.percent);
-        els.vramText.textContent = formatGB(data.gpu.vram.used) + ' / ' + Math.round(data.gpu.vram.total / 1073741824) + ' GB';
-        els.vramBar.style.width = vPct + '%';
-      }
-    } else if (!els.cardGpu.hidden) {
-      els.cardGpu.hidden = true;
-      els.grid.classList.remove('has-gpu');
-    }
-
-    // Quiet border alert on sustained high load
-    if (cpu >= 92 || ramPct >= 92) {
-      els.app.className = 'app alert-high';
-    } else if (cpu >= 82 || ramPct >= 85) {
-      els.app.className = 'app alert-warn';
+    if (ai.hasError || maxCpu >= 92 || maxRam >= 92) {
+      appEl.className = 'app alert-high';
+    } else if (ai.hasDone) {
+      appEl.className = 'app alert-done';
+    } else if (maxCpu >= 82 || maxRam >= 85) {
+      appEl.className = 'app alert-warn';
     } else {
-      els.app.className = 'app';
+      appEl.className = 'app';
     }
   }
 
@@ -256,16 +362,10 @@
       setOnline('online');
       try {
         render(JSON.parse(ev.data));
-      } catch (e) {
-        // Ignore malformed frame
-      }
+      } catch (e) {}
     };
     ws.onerror = function () {
-      try {
-        ws.close();
-      } catch (e) {
-        // Ignore
-      }
+      try { ws.close(); } catch (e) {}
     };
     ws.onclose = function () {
       setOnline('offline');
@@ -275,23 +375,15 @@
 
   function updateClock() {
     var d = new Date();
-    els.clock.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    var hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    var dateStr = (d.getMonth() + 1) + '月' + d.getDate() + '日 星期' + WEEKDAYS.charAt(d.getDay());
+    clockHms.textContent = hm + ':' + pad(d.getSeconds());
+    clockDate.textContent = dateStr;
+    zenHm.textContent = hm;
+    zenDate.textContent = dateStr;
     if (ws && ws.readyState === 1 && Date.now() - lastBeat > 8000) {
       ws.close();
     }
-  }
-
-  function requestWakeLock() {
-    if (!navigator.wakeLock || document.hidden) return;
-    if (wakeLock && !wakeLock.released) return;
-    navigator.wakeLock.request('screen').then(function (lock) {
-      wakeLock = lock;
-      lock.addEventListener('release', function () {
-        if (wakeLock === lock) wakeLock = null;
-      });
-    }).catch(function () {
-      // Browser or OS policy may block wakeLock; MIUI keep-screen-on handles it.
-    });
   }
 
   function toggleFullscreen() {
@@ -304,15 +396,20 @@
       if (el.requestFullscreen) el.requestFullscreen();
       else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
     }
-    requestWakeLock();
   }
 
-  els.fsBtn.addEventListener('click', toggleFullscreen);
+  $('local-desk-btn').addEventListener('click', function () { toggleDesktop('local'); });
+  $('remote-desk-btn').addEventListener('click', function () { toggleDesktop('remote'); });
+  $('clock-pill').addEventListener('click', function () { zenClock.hidden = false; });
+  zenClock.addEventListener('click', function () { zenClock.hidden = true; });
+
+  if (navigator.userAgent.indexOf('DesktopHubOffice/') !== -1) {
+    fsBtn.hidden = true;
+  }
+
+  fsBtn.addEventListener('click', toggleFullscreen);
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) {
-      requestWakeLock();
-      if (!ws || ws.readyState > 1) connect();
-    }
+    if (!document.hidden && (!ws || ws.readyState > 1)) connect();
   });
 
   updateClock();

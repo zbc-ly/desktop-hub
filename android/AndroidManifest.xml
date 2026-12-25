@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="local.desktophub.office"
+    android:versionCode="1"
+    android:versionName="1.0">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <application
+      android:label="Desktop Hub Office"
+      android:icon="@drawable/hub"
+      android:theme="@android:style/Theme.Material.NoActionBar"
+      android:usesCleartextTraffic="true"
+      android:allowBackup="false">
+    <activity
+        android:name=".Hub"
+        android:screenOrientation="sensorLandscape"
+        android:exported="true"
+        android:launchMode="singleTask"
+        android:enableOnBackInvokedCallback="false"
+        android:configChanges="orientation|screenSize|keyboardHidden">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

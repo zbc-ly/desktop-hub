@@ -3,6 +3,11 @@ __pycache__/
 *.pyc
 *.log
 platform-tools/
+.sdk/
+*.apk
+*.p12
+*.spec
+/hub-agent.exe
 /dist/
 /build/
 .env

@@ -1,4 +1,6 @@
 """Lightweight Windows system resource monitor for the office USB console."""
+import ctypes
+import ipaddress
 import os
 import socket
 import time
@@ -6,14 +8,46 @@ from pathlib import Path
 
 import psutil
 
+from . import ai_tracker
+
 ROOT = Path(__file__).resolve().parents[1]
 HOSTNAME = socket.gethostname()
 CPU_LOGICAL = psutil.cpu_count(logical=True) or 0
 CPU_PHYSICAL = psutil.cpu_count(logical=False) or 0
 SYSTEM_DRIVE = os.environ.get('SystemDrive', 'C:') + '\\'
 
+
+def local_lan_ip():
+    """Return primary private IPv4 address (e.g. 192.168.1.245), fallback 127.0.0.1."""
+    candidates = []
+    try:
+        for iface, addrs in psutil.net_if_addrs().items():
+            for a in addrs:
+                if a.family == socket.AF_INET:
+                    ip = a.address
+                    try:
+                        obj = ipaddress.ip_address(ip)
+                        if obj.is_private and not obj.is_loopback and not obj.is_link_local:
+                            score = 0 if ('vethernet' in iface.lower() or 'wsl' in iface.lower() or 'docker' in iface.lower()) else 1
+                            candidates.append((score, ip))
+                    except ValueError:
+                        continue
+    except Exception:
+        pass
+    if candidates:
+        candidates.sort(key=lambda x: (-x[0], x[1]))
+        return candidates[0][1]
+    return '127.0.0.1'
+
+
+def short_ip(ip):
+    parts = str(ip or '').split('.')
+    return f'.{parts[-1]}' if len(parts) == 4 else str(ip or '--')
+
 # Warm up psutil CPU delta counter once on import.
 psutil.cpu_percent(interval=None)
+
+local_ai = ai_tracker.AiTracker(apps=('antigravity',))
 
 _last_net = None
 _last_disk = None
@@ -29,6 +63,57 @@ try:
 except Exception:
     _nv = None
     _gpu_handle = None
+
+
+class _DEVMODEW(ctypes.Structure):
+    _fields_ = [
+        ('dmDeviceName', ctypes.c_wchar * 32),
+        ('dmSpecVersion', ctypes.c_ushort),
+        ('dmDriverVersion', ctypes.c_ushort),
+        ('dmSize', ctypes.c_ushort),
+        ('dmDriverExtra', ctypes.c_ushort),
+        ('dmFields', ctypes.c_ulong),
+        ('dmPositionX', ctypes.c_long),
+        ('dmPositionY', ctypes.c_long),
+        ('dmDisplayOrientation', ctypes.c_ulong),
+        ('dmDisplayFixedOutput', ctypes.c_ulong),
+        ('dmColor', ctypes.c_short),
+        ('dmDuplex', ctypes.c_short),
+        ('dmYResolution', ctypes.c_short),
+        ('dmTTOption', ctypes.c_short),
+        ('dmCollate', ctypes.c_short),
+        ('dmFormName', ctypes.c_wchar * 32),
+        ('dmLogPixels', ctypes.c_ushort),
+        ('dmBitsPerPel', ctypes.c_ulong),
+        ('dmPelsWidth', ctypes.c_ulong),
+        ('dmPelsHeight', ctypes.c_ulong),
+        ('dmDisplayFlags', ctypes.c_ulong),
+        ('dmDisplayFrequency', ctypes.c_ulong),
+        ('dmICMMethod', ctypes.c_ulong),
+        ('dmICMIntent', ctypes.c_ulong),
+        ('dmMediaType', ctypes.c_ulong),
+        ('dmDitherType', ctypes.c_ulong),
+        ('dmReserved1', ctypes.c_ulong),
+        ('dmReserved2', ctypes.c_ulong),
+        ('dmPanningWidth', ctypes.c_ulong),
+        ('dmPanningHeight', ctypes.c_ulong),
+    ]
+
+
+def read_display():
+    """Return primary display resolution and refresh rate (Hz) via Win32 API."""
+    try:
+        dm = _DEVMODEW()
+        dm.dmSize = ctypes.sizeof(_DEVMODEW)
+        if ctypes.windll.user32.EnumDisplaySettingsW(None, -1, ctypes.byref(dm)):
+            hz = int(dm.dmDisplayFrequency)
+            w = int(dm.dmPelsWidth)
+            h = int(dm.dmPelsHeight)
+            if w > 0 and h > 0 and hz > 0:
+                return {'width': w, 'height': h, 'hz': hz}
+    except Exception:
+        pass
+    return None
 
 
 def _read_gpu():
@@ -53,7 +138,7 @@ def _read_gpu():
 
 
 def sample():
-    """Collect a single lightweight snapshot of Windows resource metrics."""
+    """Collect a single lightweight snapshot of Windows resource and AI metrics."""
     global _last_net, _last_disk
 
     now = time.monotonic()
@@ -70,18 +155,6 @@ def sample():
     ram = psutil.virtual_memory()
     ram_used = max(0, ram.total - ram.available)
     ram_pct = round(ram_used * 100 / ram.total) if ram.total else 0
-
-    disk_info = None
-    try:
-        usage = psutil.disk_usage(SYSTEM_DRIVE)
-        disk_info = {
-            'mount': SYSTEM_DRIVE.rstrip('\\'),
-            'used': int(usage.used),
-            'total': int(usage.total),
-            'percent': round(usage.percent),
-        }
-    except OSError:
-        pass
 
     net_down = 0.0
     net_up = 0.0
@@ -109,8 +182,14 @@ def sample():
     except Exception:
         pass
 
+    boot = ai_tracker.today_earliest_boot()
+    lan_ip = local_lan_ip()
+
     data = {
+        'online': True,
         'host': HOSTNAME,
+        'ip': lan_ip,
+        'shortIp': short_ip(lan_ip),
         'cpu': int(cpu),
         'cpuCores': CPU_LOGICAL,
         'cpuPhysical': CPU_PHYSICAL,
@@ -120,13 +199,19 @@ def sample():
             'total': int(ram.total),
             'percent': int(ram_pct),
         },
-        'disk': disk_info,
         'diskRead': round(disk_read),
         'diskWrite': round(disk_write),
         'netDown': round(net_down),
         'netUp': round(net_up),
         'uptime': int(max(0, time.time() - psutil.boot_time())),
+        'bootTime': boot['label'],
+        'bootTs': boot['ts'],
+        'ai': local_ai.snapshot(),
     }
+
+    display = read_display()
+    if display is not None:
+        data['display'] = display
 
     gpu = _read_gpu()
     if gpu is not None:
