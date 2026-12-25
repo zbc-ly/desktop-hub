@@ -33,7 +33,10 @@ import win32con as C
 import win32gui
 from PIL import Image, ImageDraw
 
-from server import main
+from server import autostart, main, token_usage
+
+AUTOSTART_NAME = 'DesktopHubOffice'
+LEGACY_SHORTCUT = autostart.legacy_startup_shortcut('Desktop Hub Office.lnk')
 
 PBT_APMSUSPEND = 0x0004
 PBT_APMRESUMESUSPEND = 0x0007
@@ -60,6 +63,21 @@ def load_icon():
     return im
 
 
+_dialog_lock = threading.Lock()
+
+
+def _msgbox_async(text, title, flags=C.MB_ICONINFORMATION | C.MB_SETFOREGROUND):
+    def worker():
+        if not _dialog_lock.acquire(blocking=False):
+            return
+        try:
+            win32gui.MessageBox(0, str(text), str(title), int(flags))
+        finally:
+            _dialog_lock.release()
+
+    threading.Thread(target=worker, name='tray-dialog', daemon=True).start()
+
+
 def show_status(port):
     adb = main.guard.snapshot()
     label = STATUS_LABELS.get(adb.get('status'), adb.get('status', '未知'))
@@ -73,7 +91,7 @@ def show_status(port):
         lines.append(f'详情：{adb["error"]}')
     lines.append('')
     lines.append('开机/唤醒自动亮屏打开，关机/休眠自动熄屏。')
-    win32gui.MessageBox(0, '\n'.join(lines), 'Desktop Hub · 工位监控', C.MB_TOPMOST)
+    _msgbox_async('\n'.join(lines), 'Desktop Hub · 工位监控')
 
 
 def wake_phone():
@@ -81,7 +99,7 @@ def wake_phone():
         state = main.guard.reconnect(open_browser=True)
         if state.get('status') != 'connected':
             msg = state.get('error') or STATUS_LABELS.get(state.get('status'), '连接失败')
-            win32gui.MessageBox(0, msg, 'Desktop Hub · 拉起手机失败', C.MB_ICONWARNING | C.MB_TOPMOST)
+            _msgbox_async(msg, 'Desktop Hub · 拉起手机失败', C.MB_ICONWARNING | C.MB_SETFOREGROUND)
     threading.Thread(target=worker, daemon=True).start()
 
 
@@ -188,6 +206,24 @@ async def run(port, use_adb=True, auto_open=True):
     )
     watcher.start()
 
+    def _autostart_cmd():
+        pyw = ROOT / '.venv' / 'Scripts' / 'pythonw.exe'
+        exe = pyw if pyw.is_file() else Path(sys.executable).resolve()
+        return f'"{exe}" "{ROOT / "tray.py"}"'
+
+    def _toggle_autostart(tray_icon, _item):
+        want = not autostart.is_enabled(AUTOSTART_NAME, LEGACY_SHORTCUT)
+        try:
+            autostart.set_enabled(AUTOSTART_NAME, _autostart_cmd(), want, LEGACY_SHORTCUT)
+            logging.info('Desktop Hub Office autostart set to %s', want)
+            tray_icon.update_menu()
+        except Exception as exc:
+            logging.exception('Failed to toggle autostart')
+            _msgbox_async(f'设置开机自启动失败：{exc}', 'Desktop Hub · 工位监控', C.MB_ICONWARNING | C.MB_SETFOREGROUND)
+
+    def _refresh_tokens():
+        threading.Thread(target=lambda: token_usage.snapshot(force=True), daemon=True).start()
+
     item = pystray.MenuItem
     icon = pystray.Icon(
         'Desktop Hub Office',
@@ -197,7 +233,14 @@ async def run(port, use_adb=True, auto_open=True):
             item('查看 USB 连接状态', lambda: show_status(port), default=True),
             item('唤醒并打开手机全屏', wake_phone),
             item('立即熄灭手机屏幕', sleep_phone_now),
+            item('立即刷新 Token 统计', _refresh_tokens),
+            item(
+                '开机自启动',
+                _toggle_autostart,
+                checked=lambda _item: autostart.is_enabled(AUTOSTART_NAME, LEGACY_SHORTCUT),
+            ),
             item('在本机浏览器打开', lambda: os.startfile(f'http://127.0.0.1:{port}/')),
+            pystray.Menu.SEPARATOR,
             item('退出中控台（同时熄屏）', stop_with_sleep),
         ),
     )

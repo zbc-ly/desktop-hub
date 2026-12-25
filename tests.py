@@ -12,7 +12,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import agent
-from server import adb_guard, ai_tracker, machine, main, remote, token_usage
+from server import adb_guard, ai_tracker, autostart, machine, main, remote, token_usage
 
 
 def _proc(stdout='', stderr='', returncode=0):
@@ -230,6 +230,21 @@ class OfficeHubTest(unittest.TestCase):
                 s2 = reader.snapshot()
                 self.assertEqual(spy.call_count, 1)
                 self.assertEqual(s1['today'], s2['today'])
+
+    def test_autostart_registry_roundtrip(self):
+        key_name = 'DesktopHubUnitTestEntry'
+        try:
+            autostart.set_enabled(key_name, '', False)
+            self.assertFalse(autostart.is_enabled(key_name))
+            autostart.set_enabled(key_name, '"C:\\temp\\hub-agent.exe"', True)
+            self.assertTrue(autostart.is_enabled(key_name))
+            self.assertEqual(autostart.get_command(key_name), '"C:\\temp\\hub-agent.exe"')
+            autostart.sync_path_if_enabled(key_name, '"D:\\tools\\hub-agent.exe"')
+            self.assertEqual(autostart.get_command(key_name), '"D:\\tools\\hub-agent.exe"')
+            autostart.set_enabled(key_name, '', False)
+            self.assertFalse(autostart.is_enabled(key_name))
+        finally:
+            autostart.set_enabled(key_name, '', False)
 
     def test_agent_and_remote_fetch(self):
         srv = ThreadingHTTPServer(('127.0.0.1', 0), agent.make_handler(token='secret-123', allowed_ip='127.0.0.1'))

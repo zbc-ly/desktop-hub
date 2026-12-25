@@ -1,28 +1,36 @@
-"""Standalone read-only metrics & AI state agent for the secondary PC (192.168.1.85).
+"""Standalone Windows tray metrics & AI state agent for the secondary PC (192.168.1.85).
 
 Monitors:
   - System CPU, RAM, Network, Disk IO, Today's earliest boot time, Display Hz
   - Antigravity & Codex (GPT) execution state (Running / Done / Idle / Offline)
+  - CC-Switch today/week token usage (10-minute cached read-only SQLite query)
 
-Run on secondary PC:
-    hub-agent.exe   (or: python agent.py --port 8790)
+Runs silently in the Windows system tray (no CMD window) with a built-in
+"开机自启动" toggle in the right-click menu.
 """
 import argparse
 import ctypes
 import json
+import logging
 import os
 import socket
+import sys
+import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 import psutil
 
-from server import ai_tracker, launcher, token_usage
+from server import ai_tracker, autostart, launcher, token_usage
 
+AUTOSTART_NAME = 'DesktopHubAgent'
 HOSTNAME = socket.gethostname()
 CPU_LOGICAL = psutil.cpu_count(logical=True) or 0
 CPU_PHYSICAL = psutil.cpu_count(logical=False) or 0
+log = logging.getLogger('desktop_hub.agent')
 
 psutil.cpu_percent(interval=None)
 
@@ -291,26 +299,256 @@ def make_handler(token='', allowed_ip=''):
     return Handler
 
 
+def _app_dir() -> Path:
+    if getattr(sys, 'frozen', False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def _log_path() -> Path:
+    candidate = _app_dir() / 'hub-agent.log'
+    try:
+        candidate.parent.mkdir(parents=True, exist_ok=True)
+        with candidate.open('a', encoding='utf-8'):
+            pass
+        return candidate
+    except OSError:
+        return Path(tempfile.gettempdir()) / 'desktop-hub-agent.log'
+
+
+def _setup_logging(console: bool = False) -> Path:
+    path = _log_path()
+    handlers: list[logging.Handler] = [
+        RotatingFileHandler(path, maxBytes=256000, backupCount=1, encoding='utf-8')
+    ]
+    if console and sys.stderr is not None:
+        handlers.append(logging.StreamHandler(sys.stderr))
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s %(levelname)s %(message)s',
+        handlers=handlers,
+        force=True,
+    )
+    return path
+
+
+_dialog_lock = threading.Lock()
+
+
+def _msgbox(text: str, title: str = 'Desktop Hub Agent', flags: int = 0x10040) -> None:
+    try:
+        ctypes.windll.user32.MessageBoxW(0, str(text), str(title), int(flags))
+    except Exception:
+        pass
+
+
+def _msgbox_async(text: str, title: str = 'Desktop Hub Agent', flags: int = 0x10040) -> None:
+    """Show a native dialog off pystray's message-pump thread without stacking duplicates."""
+    def worker():
+        if not _dialog_lock.acquire(blocking=False):
+            return
+        try:
+            _msgbox(text, title, flags)
+        finally:
+            _dialog_lock.release()
+
+    threading.Thread(target=worker, name='agent-dialog', daemon=True).start()
+
+
+def _build_autostart_cmd(args) -> str:
+    extra = []
+    if args.host and args.host != '0.0.0.0':
+        extra.extend(['--host', args.host])
+    if args.port and int(args.port) != 8790:
+        extra.extend(['--port', str(int(args.port))])
+    if args.token:
+        extra.extend(['--token', args.token])
+    if args.allow:
+        extra.extend(['--allow', args.allow])
+
+    if getattr(sys, 'frozen', False):
+        parts = [f'"{Path(sys.executable).resolve()}"']
+    else:
+        py = Path(sys.executable).resolve()
+        pyw = py.with_name('pythonw.exe')
+        exe = pyw if pyw.is_file() else py
+        parts = [f'"{exe}"', f'"{Path(__file__).resolve()}"']
+
+    for tok in extra:
+        parts.append(f'"{tok}"' if ' ' in tok else tok)
+    return ' '.join(parts)
+
+
+def _load_tray_icon():
+    from PIL import Image, ImageDraw
+
+    candidates = []
+    meipass = getattr(sys, '_MEIPASS', '')
+    if meipass:
+        candidates.append(Path(meipass) / 'server' / 'hub.ico')
+    candidates.append(_app_dir() / 'server' / 'hub.ico')
+    for p in candidates:
+        if p.is_file():
+            try:
+                return Image.open(p)
+            except Exception:
+                pass
+    im = Image.new('RGB', (64, 64), '#0d1014')
+    draw = ImageDraw.Draw(im)
+    for x in (8, 22, 36):
+        draw.polygon([(x, 48), (x + 14, 16), (x + 22, 16), (x + 8, 48)], fill='#3ef08e')
+    return im
+
+
+def _format_tokens_m(val: int) -> str:
+    if val <= 0:
+        return '0M'
+    m = val / 1_000_000.0
+    if m >= 1000:
+        return f'{m:.0f}M'
+    if m >= 0.1:
+        return f'{m:.1f}M'
+    return f'{m:.2f}M'
+
+
+def _run_tray(server: ThreadingHTTPServer, args, log_file: Path) -> None:
+    import pystray
+
+    cmd = _build_autostart_cmd(args)
+    autostart.sync_path_if_enabled(AUTOSTART_NAME, cmd)
+
+    def _show_status(*_cb_args):
+        def worker():
+            if not _dialog_lock.acquire(blocking=False):
+                return
+            try:
+                snap = get_cached_sample()
+                ai = snap.get('ai') or {}
+                ag = (ai.get('antigravity') or {}).get('status', 'idle')
+                cx = (ai.get('codex') or {}).get('status', 'idle')
+                tok = snap.get('tokens') or {}
+                tok_txt = _format_tokens_m(int(tok.get('today', 0))) if tok.get('available') else '未检测到 CC-Switch'
+                auto_txt = '已开启' if autostart.is_enabled(AUTOSTART_NAME) else '未开启'
+                lines = [
+                    f'本机名称：{HOSTNAME}',
+                    f'监听地址：http://{args.host}:{args.port}/metrics',
+                    f'开机自启动：{auto_txt}',
+                    f'今日消耗 Token：{tok_txt}',
+                    f'AI 状态：Antigravity ({ag}) · Codex ({cx})',
+                    '',
+                    '右键托盘图标可一键切换“开机自启动”或退出。',
+                ]
+                _msgbox('\n'.join(lines), 'Desktop Hub Agent · 副机监控')
+            finally:
+                _dialog_lock.release()
+
+        threading.Thread(target=worker, name='agent-status-dialog', daemon=True).start()
+
+    def _toggle_autostart(icon, _item):
+        want = not autostart.is_enabled(AUTOSTART_NAME)
+        try:
+            autostart.set_enabled(AUTOSTART_NAME, cmd, want)
+            log.info('Autostart set to %s (%s)', want, cmd)
+            icon.update_menu()
+        except Exception as exc:
+            log.exception('Failed to toggle autostart')
+            _msgbox_async(f'设置开机自启动失败：{exc}', 'Desktop Hub Agent', 0x10030)
+
+    def _refresh_tokens(*_cb_args):
+        def worker():
+            res = token_usage.snapshot(force=True)
+            sample()
+            if res.get('available'):
+                _msgbox_async(
+                    f'今日消耗 Token：{_format_tokens_m(int(res.get("today", 0)))}',
+                    'Desktop Hub Agent · Token 已刷新',
+                )
+            else:
+                _msgbox_async('未找到本机 CC-Switch 数据库 (~/.cc-switch/cc-switch.db)。', 'Desktop Hub Agent', 0x10030)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _open_log():
+        try:
+            os.startfile(str(log_file))
+        except Exception:
+            pass
+
+    def _quit(icon, _item):
+        log.info('Tray exit requested')
+        _sampler_stop.set()
+        threading.Thread(target=server.shutdown, daemon=True).start()
+        icon.stop()
+
+    item = pystray.MenuItem
+    icon = pystray.Icon(
+        'Desktop Hub Agent',
+        _load_tray_icon(),
+        f'Desktop Hub Agent ({HOSTNAME} · :{args.port})',
+        pystray.Menu(
+            item('查看运行状态', _show_status, default=True),
+            item(
+                '开机自启动',
+                _toggle_autostart,
+                checked=lambda _item: autostart.is_enabled(AUTOSTART_NAME),
+            ),
+            item('立即刷新 Token 统计', _refresh_tokens),
+            item('打开运行日志', _open_log),
+            pystray.Menu.SEPARATOR,
+            item('退出', _quit),
+        ),
+    )
+
+    http_thread = threading.Thread(target=server.serve_forever, name='agent-http', daemon=True)
+    http_thread.start()
+    log.info('Desktop Hub Agent (%s) running in tray on http://%s:%d/metrics', HOSTNAME, args.host, args.port)
+    try:
+        icon.run()
+    finally:
+        _sampler_stop.set()
+        server.shutdown()
+        server.server_close()
+
+
 def main():
     parser = argparse.ArgumentParser(description='Desktop Hub Remote Metrics & AI Agent')
     parser.add_argument('--host', default='0.0.0.0')
     parser.add_argument('--port', type=int, default=8790)
     parser.add_argument('--token', default=os.environ.get('HUB_AGENT_TOKEN', ''))
     parser.add_argument('--allow', default=os.environ.get('HUB_AGENT_ALLOW', ''), help='Restrict to main PC IP')
+    parser.add_argument('--no-tray', action='store_true', help='Run in console mode without system tray')
     args = parser.parse_args()
+
+    use_tray = not args.no_tray
+    log_file = _setup_logging(console=not use_tray)
 
     try:
         server = ThreadingHTTPServer((args.host, args.port), make_handler(args.token, args.allow))
     except OSError as exc:
-        print(f'Failed to bind {args.host}:{args.port}: {exc}', flush=True)
-        input('Press Enter to exit...')
+        log.warning('Failed to bind %s:%d: %s', args.host, args.port, exc)
+        if use_tray:
+            _msgbox(
+                f'端口 {args.port} 已被占用。\n如果 Desktop Hub Agent 已在后台运行，请查看右下角系统托盘图标。',
+                'Desktop Hub Agent',
+                0x10040,
+            )
+        else:
+            print(f'Failed to bind {args.host}:{args.port}: {exc}', flush=True)
         return
+
     sample()
     _sampler_stop.clear()
     sampler_thread = threading.Thread(target=_sampler_loop, name='agent-sampler', daemon=True)
     sampler_thread.start()
-    print(f'Desktop Hub Agent ({HOSTNAME}) listening on http://{args.host}:{args.port}/metrics', flush=True)
-    print('Tracking AI apps: Antigravity + Codex (GPT). Keep this window open.', flush=True)
+
+    if use_tray:
+        try:
+            _run_tray(server, args, log_file)
+            return
+        except Exception:
+            log.exception('Tray startup failed, falling back to background server')
+
+    log.info('Desktop Hub Agent (%s) listening on http://%s:%d/metrics', HOSTNAME, args.host, args.port)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
