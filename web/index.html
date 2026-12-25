@@ -1,1 +1,143 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101215"><title>Desktop Hub · 桌面中控台</title><link rel="icon" href="/hub.svg"><link rel="manifest" href="/manifest.webmanifest"></head><body style="margin:0;background:#101215"><div id="app"></div><script type="module" src="/src/main.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Desktop Hub · 工位性能监控</title>
+  <link rel="icon" href="/hub.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="slashes" aria-hidden="true"></span>
+        <span class="title">DESKTOP HUB</span>
+        <span id="host-name" class="host">--</span>
+      </div>
+      <div class="uptime" id="uptime">UP --:--:--</div>
+      <div class="status-group">
+        <span class="conn">
+          <i id="conn-dot" class="dot"></i>
+          <span id="conn-text">连接中</span>
+        </span>
+        <span id="clock" class="clock">--:--:--</span>
+        <button id="fs-btn" class="fs-btn" type="button" title="切换全屏" aria-label="切换全屏">全屏</button>
+      </div>
+    </header>
+
+    <main id="grid" class="grid">
+      <section class="card card-cpu" id="card-cpu">
+        <div class="card-head">
+          <span class="label">CPU</span>
+          <span id="cpu-meta" class="meta">--</span>
+        </div>
+        <div class="big-row">
+          <span id="cpu-val" class="big-num accent-cpu">--</span>
+          <span class="unit">%</span>
+        </div>
+        <svg class="spark" viewBox="0 0 240 68" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" y1="17" x2="240" y2="17" class="grid-line"></line>
+          <line x1="0" y1="34" x2="240" y2="34" class="grid-line"></line>
+          <line x1="0" y1="51" x2="240" y2="51" class="grid-line"></line>
+          <polyline id="cpu-line" class="spark-line accent-cpu" points=""></polyline>
+        </svg>
+        <div class="bar-track">
+          <div id="cpu-bar" class="bar-fill bg-cpu"></div>
+        </div>
+      </section>
+
+      <section class="card card-ram" id="card-ram">
+        <div class="card-head">
+          <span class="label">内存</span>
+          <span id="ram-detail" class="meta">-- / -- GB</span>
+        </div>
+        <div class="big-row">
+          <span id="ram-val" class="big-num accent-ram">--</span>
+          <span class="unit">%</span>
+        </div>
+        <svg class="spark" viewBox="0 0 240 68" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" y1="17" x2="240" y2="17" class="grid-line"></line>
+          <line x1="0" y1="34" x2="240" y2="34" class="grid-line"></line>
+          <line x1="0" y1="51" x2="240" y2="51" class="grid-line"></line>
+          <polyline id="ram-line" class="spark-line accent-ram" points=""></polyline>
+        </svg>
+        <div class="segments" id="ram-segs" aria-hidden="true"></div>
+      </section>
+
+      <section class="card card-io">
+        <div class="io-block">
+          <div class="card-head">
+            <span class="label">网络速率</span>
+            <span class="meta">实时</span>
+          </div>
+          <div class="io-pair">
+            <div class="io-item">
+              <span class="io-tag down">↓ 下行</span>
+              <strong id="net-down" class="io-val">--</strong>
+            </div>
+            <div class="io-item">
+              <span class="io-tag up">↑ 上行</span>
+              <strong id="net-up" class="io-val">--</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="io-block">
+          <div class="card-head">
+            <span class="label">磁盘读写</span>
+            <span id="disk-mount" class="meta">C:</span>
+          </div>
+          <div class="io-pair">
+            <div class="io-item">
+              <span class="io-tag read">R 读取</span>
+              <strong id="disk-read" class="io-val">--</strong>
+            </div>
+            <div class="io-item">
+              <span class="io-tag write">W 写入</span>
+              <strong id="disk-write" class="io-val">--</strong>
+            </div>
+          </div>
+          <div class="disk-space">
+            <div class="disk-row">
+              <span id="disk-text">容量 --</span>
+              <span id="disk-pct">--%</span>
+            </div>
+            <div class="bar-track slim">
+              <div id="disk-bar" class="bar-fill bg-disk"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card card-gpu" id="card-gpu" hidden>
+        <div class="card-head">
+          <span class="label">GPU</span>
+          <span id="gpu-temp" class="meta">--°C</span>
+        </div>
+        <div class="big-row">
+          <span id="gpu-val" class="big-num accent-gpu">--</span>
+          <span class="unit">%</span>
+        </div>
+        <svg class="spark" viewBox="0 0 240 68" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" y1="34" x2="240" y2="34" class="grid-line"></line>
+          <polyline id="gpu-line" class="spark-line accent-gpu" points=""></polyline>
+        </svg>
+        <div class="disk-space">
+          <div class="disk-row">
+            <span>显存</span>
+            <span id="vram-text">-- / -- GB</span>
+          </div>
+          <div class="bar-track slim">
+            <div id="vram-bar" class="bar-fill bg-gpu"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

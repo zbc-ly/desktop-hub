@@ -1,148 +1,135 @@
-import asyncio
-import ctypes
-import json
+"""Lightweight Windows system resource monitor for the office USB console."""
 import os
-import sys
+import socket
 import time
-import urllib.request
 from pathlib import Path
 
 import psutil
-import pynvml as nv
-from pycaw.pycaw import AudioUtilities
-from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
 
-RESOURCES = Path(__file__).resolve().parents[1]
-ROOT = Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else RESOURCES
-APPS = json.loads((ROOT/'apps.json').read_text(encoding='utf-8-sig'))
-KEYS = {'next':176, 'prev':177, 'play':179}
-manager = None
-gpu = None
-last = None
+ROOT = Path(__file__).resolve().parents[1]
+HOSTNAME = socket.gethostname()
+CPU_LOGICAL = psutil.cpu_count(logical=True) or 0
+CPU_PHYSICAL = psutil.cpu_count(logical=False) or 0
+SYSTEM_DRIVE = os.environ.get('SystemDrive', 'C:') + '\\'
+
+# Warm up psutil CPU delta counter once on import.
+psutil.cpu_percent(interval=None)
+
+_last_net = None
+_last_disk = None
+_nv = None
+_gpu_handle = None
+
 try:
-    nv.nvmlInit()
-    gpu = nv.nvmlDeviceGetHandleByIndex(0)
-except nv.NVMLError:
-    pass
+    import pynvml as _nvml
+
+    _nvml.nvmlInit()
+    _gpu_handle = _nvml.nvmlDeviceGetHandleByIndex(0)
+    _nv = _nvml
+except Exception:
+    _nv = None
+    _gpu_handle = None
 
 
-def catalog():
-    items = APPS.copy()
-    for link in (ROOT/'shortcuts').glob('*.lnk'):
-        key = 'delta' if link.stem in ('三角洲行动','delta_force') else link.stem
-        items[key] = str(link)
-    return items
-
-
-def launch(key):
-    target = catalog().get(key)
-    if not target:
-        raise FileNotFoundError
-    if target.startswith('shell:AppsFolder'):
-        import subprocess
-        subprocess.Popen([os.path.join(os.environ['SystemRoot'],'explorer.exe'),target])
-    elif target.startswith('https://'):
-        os.startfile(target)
-    else:
-        path = ROOT / target
-        if not path.is_file():
-            raise FileNotFoundError
-        os.startfile(str(path), cwd=str(path.parent))
-
-
-def control(key, value):
-    if key in KEYS:
-        code = KEYS[key]
-        ctypes.windll.user32.keybd_event(code,0,0,0)
-        ctypes.windll.user32.keybd_event(code,0,2,0)
-    elif key in ('mute','volume'):
-        audio = AudioUtilities.GetSpeakers().EndpointVolume
-        if key == 'mute':
-            audio.SetMute(not audio.GetMute(),None)
-        else:
-            audio.SetMasterVolumeLevelScalar(value/100,None)
-    elif key == 'lock':
-        if not ctypes.windll.user32.LockWorkStation():
-            raise OSError
-    elif key == 'sleep':
-        if not ctypes.windll.powrprof.SetSuspendState(False,False,False):
-            raise OSError
-    else:
-        raise KeyError
-
-
-def cpu_temp():
-    def find(node):
-        if node.get('Text') in ('CPU Package','Core (Tctl/Tdie)','CPU Core') and '°C' in node.get('Value',''):
-            return round(float(node['Value'].split()[0].replace(',','.')))
-        for child in node.get('Children',[]):
-            val = find(child)
-            if val is not None:
-                return val
+def _read_gpu():
+    if _nv is None or _gpu_handle is None:
+        return None
     try:
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open('http://127.0.0.1:8085/data.json',timeout=.45) as response:
-            return find(json.load(response))
+        util = _nv.nvmlDeviceGetUtilizationRates(_gpu_handle).gpu
+        mem = _nv.nvmlDeviceGetMemoryInfo(_gpu_handle)
+        temp = _nv.nvmlDeviceGetTemperature(_gpu_handle, _nv.NVML_TEMPERATURE_GPU)
+        pct = round(mem.used * 100 / mem.total) if mem.total else 0
+        return {
+            'util': int(util),
+            'temp': int(temp),
+            'vram': {
+                'used': int(mem.used),
+                'total': int(mem.total),
+                'percent': pct,
+            },
+        }
     except Exception:
         return None
 
 
-def timeline(info, line, playback):
-    playing = playback.playback_status.value == 4
-    pos = line.position.total_seconds()
-    duration = max(0,int(line.end_time.total_seconds()))
-    if playing and duration and line.last_updated_time.year >= 2000:
-        delta = time.time()-line.last_updated_time.timestamp()
-        pos += max(0,delta)*(playback.playback_rate or 1)
-    return dict(title=info.title or '电脑媒体',artist=info.artist,playing=playing,
-                position=max(0,min(int(pos),duration)),duration=duration)
+def sample():
+    """Collect a single lightweight snapshot of Windows resource metrics."""
+    global _last_net, _last_disk
 
-
-async def media():
-    global manager
-    try:
-        if manager is None:
-            manager = await Manager.request_async()
-        session = manager.get_current_session()
-        if not session:
-            return
-        info = await session.try_get_media_properties_async()
-        line = session.get_timeline_properties()
-        return timeline(info,line,session.get_playback_info())
-    except PermissionError:
-        manager = None
-        return dict(title='无法读取媒体',artist='请检查 Windows 媒体权限')
-    except Exception:
-        manager = None
-        return dict(title='媒体读取失败',artist='正在重试')
-
-
-async def sample():
-    global last
-    ram = psutil.virtual_memory()
-    net = psutil.net_io_counters()
     now = time.monotonic()
-    data = dict(cpu=round(psutil.cpu_percent()),ram=[ram.total-ram.available, ram.total],
-                uptime=int(time.time()-psutil.boot_time()))
-    if last:
-        for key, count, prev in [('down',net.bytes_recv,last[1]),('up',net.bytes_sent,last[2])]:
-            data[key] = max(0,(count-prev)/max(.01,now-last[0]))
-    last = (now,net.bytes_recv,net.bytes_sent)
-    if gpu:
-        try:
-            data['gpu'] = nv.nvmlDeviceGetUtilizationRates(gpu).gpu
-            vram = nv.nvmlDeviceGetMemoryInfo(gpu)
-            data['vram'] = [vram.used,vram.total]
-            data['gpuTemp'] = nv.nvmlDeviceGetTemperature(gpu,nv.NVML_TEMPERATURE_GPU)
-        except nv.NVMLError:
-            pass
+    cpu = round(psutil.cpu_percent(interval=None))
+
+    cpu_freq = None
     try:
-        volume = AudioUtilities.GetSpeakers().EndpointVolume
-        data.update(volume=round(volume.GetMasterVolumeLevelScalar()*100), muted=bool(volume.GetMute()))
+        freq = psutil.cpu_freq()
+        if freq and freq.current:
+            cpu_freq = round(freq.current)
     except Exception:
         pass
-    data['cpuTemp'] = await asyncio.to_thread(cpu_temp)
+
+    ram = psutil.virtual_memory()
+    ram_used = max(0, ram.total - ram.available)
+    ram_pct = round(ram_used * 100 / ram.total) if ram.total else 0
+
+    disk_info = None
     try:
-        data['media'] = await asyncio.wait_for(media(),1)
-    except TimeoutError:
-        data['media']=dict(title='媒体读取超时',artist='正在重试')
+        usage = psutil.disk_usage(SYSTEM_DRIVE)
+        disk_info = {
+            'mount': SYSTEM_DRIVE.rstrip('\\'),
+            'used': int(usage.used),
+            'total': int(usage.total),
+            'percent': round(usage.percent),
+        }
+    except OSError:
+        pass
+
+    net_down = 0.0
+    net_up = 0.0
+    try:
+        net = psutil.net_io_counters()
+        if net is not None:
+            if _last_net is not None:
+                dt = max(0.05, now - _last_net[0])
+                net_down = max(0.0, (net.bytes_recv - _last_net[1]) / dt)
+                net_up = max(0.0, (net.bytes_sent - _last_net[2]) / dt)
+            _last_net = (now, net.bytes_recv, net.bytes_sent)
+    except Exception:
+        pass
+
+    disk_read = 0.0
+    disk_write = 0.0
+    try:
+        dio = psutil.disk_io_counters()
+        if dio is not None:
+            if _last_disk is not None:
+                dt = max(0.05, now - _last_disk[0])
+                disk_read = max(0.0, (dio.read_bytes - _last_disk[1]) / dt)
+                disk_write = max(0.0, (dio.write_bytes - _last_disk[2]) / dt)
+            _last_disk = (now, dio.read_bytes, dio.write_bytes)
+    except Exception:
+        pass
+
+    data = {
+        'host': HOSTNAME,
+        'cpu': int(cpu),
+        'cpuCores': CPU_LOGICAL,
+        'cpuPhysical': CPU_PHYSICAL,
+        'cpuFreq': cpu_freq,
+        'ram': {
+            'used': int(ram_used),
+            'total': int(ram.total),
+            'percent': int(ram_pct),
+        },
+        'disk': disk_info,
+        'diskRead': round(disk_read),
+        'diskWrite': round(disk_write),
+        'netDown': round(net_down),
+        'netUp': round(net_up),
+        'uptime': int(max(0, time.time() - psutil.boot_time())),
+    }
+
+    gpu = _read_gpu()
+    if gpu is not None:
+        data['gpu'] = gpu
+
     return data
