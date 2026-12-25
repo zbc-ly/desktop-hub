@@ -8,7 +8,7 @@ from pathlib import Path
 
 import psutil
 
-from . import ai_tracker
+from . import ai_tracker, token_usage
 
 ROOT = Path(__file__).resolve().parents[1]
 HOSTNAME = socket.gethostname()
@@ -207,6 +207,7 @@ def sample():
         'bootTime': boot['label'],
         'bootTs': boot['ts'],
         'ai': local_ai.snapshot(),
+        'tokens': token_usage.snapshot(),
     }
 
     display = read_display()

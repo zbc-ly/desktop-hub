@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import psutil
 
-from server import ai_tracker, launcher
+from server import ai_tracker, launcher, token_usage
 
 HOSTNAME = socket.gethostname()
 CPU_LOGICAL = psutil.cpu_count(logical=True) or 0
@@ -178,6 +178,7 @@ def sample():
             'bootTime': boot['label'],
             'bootTs': boot['ts'],
             'ai': tracker.snapshot(),
+            'tokens': token_usage.snapshot(),
         }
         disp = _read_display()
         if disp:

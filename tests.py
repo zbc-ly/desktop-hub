@@ -1,4 +1,6 @@
+import datetime
 import json
+import sqlite3
 import subprocess
 import tempfile
 import threading
@@ -10,7 +12,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import agent
-from server import adb_guard, ai_tracker, machine, main, remote
+from server import adb_guard, ai_tracker, machine, main, remote, token_usage
 
 
 def _proc(stdout='', stderr='', returncode=0):
@@ -143,8 +145,91 @@ class OfficeHubTest(unittest.TestCase):
         self.assertTrue(snap['online'])
         self.assertTrue(snap['bootTime'])
         self.assertIn('antigravity', snap['ai'])
+        self.assertIn('tokens', snap)
+        self.assertIn('today', snap['tokens'])
+        self.assertIn('week', snap['tokens'])
         self.assertIsInstance(snap['cpu'], int)
         self.assertIn('percent', snap['ram'])
+
+    def test_cc_switch_token_usage_query_and_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / 'cc-switch.db'
+            con = sqlite3.connect(db)
+            con.execute(
+                '''
+                CREATE TABLE proxy_request_logs (
+                    request_id TEXT PRIMARY KEY,
+                    input_tokens INTEGER NOT NULL DEFAULT 0,
+                    output_tokens INTEGER NOT NULL DEFAULT 0,
+                    cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+                    cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
+                    input_token_semantics INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL
+                )
+                '''
+            )
+            con.execute(
+                '''
+                CREATE TABLE usage_daily_rollups (
+                    date TEXT NOT NULL,
+                    input_tokens INTEGER NOT NULL DEFAULT 0,
+                    output_tokens INTEGER NOT NULL DEFAULT 0,
+                    cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+                    cache_creation_tokens INTEGER NOT NULL DEFAULT 0,
+                    input_token_semantics INTEGER NOT NULL DEFAULT 2
+                )
+                '''
+            )
+            # Friday 2026-12-25 15:00 local time; Monday is 2026-12-21
+            now = datetime.datetime(2026, 12, 25, 15, 0, 0)
+            today_ts = int(datetime.datetime(2026, 12, 25, 10, 0, 0).timestamp())
+            wed_ts = int(datetime.datetime(2026, 12, 23, 10, 0, 0).timestamp())
+            prev_week_ts = int(datetime.datetime(2026, 12, 20, 23, 0, 0).timestamp())
+
+            # semantics=2 (fresh input): total = 1000 + 200 + 5000 + 100 = 6300
+            con.execute(
+                'INSERT INTO proxy_request_logs VALUES (?, ?, ?, ?, ?, ?, ?)',
+                ('r1', 1000, 200, 5000, 100, 2, today_ts),
+            )
+            # semantics=1 (total-inclusive): total = max(4000, 3000+500) + 300 = 4300
+            con.execute(
+                'INSERT INTO proxy_request_logs VALUES (?, ?, ?, ?, ?, ?, ?)',
+                ('r2', 4000, 300, 3000, 500, 1, today_ts),
+            )
+            # Wednesday semantics=0 (cache_read inclusive): total = max(2000, 1500) + 100 + 400 = 2500
+            con.execute(
+                'INSERT INTO proxy_request_logs VALUES (?, ?, ?, ?, ?, ?, ?)',
+                ('r3', 2000, 400, 1500, 100, 0, wed_ts),
+            )
+            # Previous Sunday: excluded from this week
+            con.execute(
+                'INSERT INTO proxy_request_logs VALUES (?, ?, ?, ?, ?, ?, ?)',
+                ('r4', 99999, 99999, 0, 0, 2, prev_week_ts),
+            )
+            # Rollup for Tuesday (not in proxy_request_logs): adds 10000 to week
+            con.execute(
+                'INSERT INTO usage_daily_rollups VALUES (?, ?, ?, ?, ?, ?)',
+                ('2026-12-22', 8000, 2000, 0, 0, 2),
+            )
+            # Rollup for Wednesday (already covered by proxy_request_logs): must NOT double count
+            con.execute(
+                'INSERT INTO usage_daily_rollups VALUES (?, ?, ?, ?, ?, ?)',
+                ('2026-12-23', 50000, 0, 0, 0, 2),
+            )
+            con.commit()
+            con.close()
+
+            res = token_usage.query_cc_switch(db, now=now)
+            self.assertTrue(res['available'])
+            self.assertEqual(res['today'], 6300 + 4300)
+            self.assertEqual(res['week'], 6300 + 4300 + 2500 + 10000)
+
+            reader = token_usage.TokenUsageReader(db_path=db, ttl=600.0)
+            with patch('server.token_usage.query_cc_switch', wraps=token_usage.query_cc_switch) as spy:
+                s1 = reader.snapshot()
+                s2 = reader.snapshot()
+                self.assertEqual(spy.call_count, 1)
+                self.assertEqual(s1['today'], s2['today'])
 
     def test_agent_and_remote_fetch(self):
         srv = ThreadingHTTPServer(('127.0.0.1', 0), agent.make_handler(token='secret-123', allowed_ip='127.0.0.1'))

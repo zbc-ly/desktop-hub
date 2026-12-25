@@ -155,6 +155,10 @@ async def health(request: Request):
         'host': data.get('host', ''),
         'remoteOnline': bool(data.get('remote', {}).get('online')),
         'bootTime': data.get('bootTime', ''),
+        'tokens': {
+            'local': data.get('local', {}).get('tokens'),
+            'remote': data.get('remote', {}).get('tokens'),
+        },
         'aiCards': data.get('aiCards', []),
         'stamp': stamp,
         'adb': guard.snapshot(),

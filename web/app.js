@@ -55,6 +55,15 @@
     return (bytes / 1073741824).toFixed(1);
   }
 
+  function formatTokens(n) {
+    if (typeof n !== 'number' || !isFinite(n) || n < 0) return '--';
+    if (n === 0) return '0M';
+    var m = n / 1000000;
+    if (m >= 1000) return m.toFixed(0) + 'M';
+    if (m >= 0.1) return m.toFixed(1) + 'M';
+    return m.toFixed(2) + 'M';
+  }
+
   function clampPct(v) {
     if (typeof v !== 'number' || !isFinite(v)) return 0;
     if (v < 0) return 0;
@@ -88,6 +97,7 @@
       ramVal: $(prefix + '-ram-val'),
       ramUsed: $(prefix + '-ram-used'),
       ramTotal: $(prefix + '-ram-total'),
+      tokToday: $(prefix + '-tok-today'),
       boot: $(prefix + '-boot'),
       netDown: $(prefix + '-net-down'),
       diskWrite: $(prefix + '-disk-write')
@@ -127,6 +137,15 @@
           setRing(el.ramArc, el.ramVal, ramPct, 'arc-ram', 'txt-ram');
           el.ramUsed.textContent = formatGB(data.ram.used) + ' G';
           el.ramTotal.textContent = '/ ' + Math.round(data.ram.total / 1073741824) + 'G';
+        }
+
+        var tok = data.tokens;
+        if (tok && tok.available) {
+          el.tokToday.textContent = formatTokens(tok.today);
+          el.tokToday.className = tok.today > 0 ? 'tok-val' : 'tok-val is-zero';
+        } else {
+          el.tokToday.textContent = '--';
+          el.tokToday.className = 'tok-val is-zero';
         }
 
         el.boot.textContent = '开机时间 ' + (data.bootTime || '--:--');
