@@ -4,15 +4,15 @@
 
 # Desktop Hub · 工位双机与 AI 出击中控台
 
-**旧手机变身公司工位生产力副屏 —— 单线 USB 闭环 · 双机资源监控 · AI 实时状态看板 · CC-Switch Token 雷达**
+**旧手机变身公司工位生产力副屏 —— 单线 USB 闭环 · 双机资源监控 · AI 实时状态看板 · CC-Switch Token 雷达 · 无蓝牙电脑 USB 蓝牙耳机音频桥**
 
 [![Branch](https://img.shields.io/badge/branch-office--usb-38e8ff?style=flat-square&logo=git&logoColor=white)](https://github.com/zbc-ly/desktop-hub/tree/office-usb)
 [![Python](https://img.shields.io/badge/Python-3.12+-4afa99?style=flat-square&logo=python&logoColor=0b121b)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-127.0.0.1%20Local--Only-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Android APK](https://img.shields.io/badge/Android%20Shell-12%20KB%20Zero--Gradle-a4c639?style=flat-square&logo=android&logoColor=white)](#4-红米-9a-旧手机端部署与-12-kb-原生沉浸全屏-apk)
+[![Android APK](https://img.shields.io/badge/Android%20Shell-15%20KB%20Native%20AudioTrack-a4c639?style=flat-square&logo=android&logoColor=white)](#4-红米-9a-旧手机端部署与原生沉浸全屏-apk)
 [![Windows Tray](https://img.shields.io/badge/Windows-Silent%20Tray%20%2B%20Autostart-58b8ff?style=flat-square&logo=windows&logoColor=white)](#快速上手)
 
-[核心特性](#-核心特性) • [界面与实机展示](#-界面与实机展示) • [系统架构](#-系统架构) • [快速上手](#-快速上手) • [配置与进阶](#-配置与进阶) • [接口与目录](#-接口与项目结构)
+[核心特性](#-核心特性) • [界面与实机展示](#-界面与实机展示) • [USB 蓝牙耳机音频桥](#-usb-蓝牙耳机音频桥为什么这么做--怎么实现的) • [系统架构](#-系统架构) • [快速上手](#-快速上手) • [接口与目录](#-接口与项目结构)
 
 </div>
 
@@ -29,6 +29,7 @@
 | **提醒策略** | 四扬声器音效 + 动效 | **完全静音**：完成时轻震动（`navigator.vibrate`）+ 屏幕边框高亮 |
 | **双机与 AI 协同** | 单机监控 | **双机聚合**（`.245` + `.85`）+ **3 路 AI 实时状态卡** + **一键切窗/显示桌面** |
 | **Token 统计** | — | 各自直连本机 **CC-Switch SQLite**（只读 10 分钟缓存），实时高亮今日 `M` 消耗 |
+| **无蓝牙电脑音频** | — | **USB 蓝牙耳机音频桥**：借手机蓝牙听电脑声音（48kHz 无损 PCM → A2DP AAC，戴上即连、入盒即停） |
 | **供电与作息** | 随拿随用 | USB 2.0 慢充，**电脑开机/唤醒自动亮屏进全屏，关机/休眠自动熄屏** |
 
 ---
@@ -44,6 +45,9 @@
   - 实时追踪 **`.245 Antigravity`**、**`.85 Antigravity`**、**`.85 Codex (GPT)`** 运行态（待机 / 奔跑中 / 已完成 / 异常 / 离线），融合 Hook 事件 + 256 KB 尾部多会话日志解析，精准识别 Codex 桌面版长思考与完成事件。
   - 内置 **Gemini 娘** 与 **GPT 白龙娘** 六套透明背景多帧 **Animated WebP** 循环动效，针对红米 9A（Helio G25 / Chromium 97 WebView）零毛玻璃极致优化，全天冰凉不掉帧。
   - **点卡直达软件**：轻触任意 AI 卡片，自动将对应电脑上的 Antigravity / Codex 窗口从最小化或右下角系统托盘直接恢复并置顶（支持 MSIX `OpenAI.Codex_*`），若未启动则静默拉起。
+- **🎧 无蓝牙电脑 · USB 蓝牙耳机音频桥（戴上即连、入盒即停）**：
+  - 公司台式机没有蓝牙模块、不让乱插蓝牙外设？直接借红米 9A 的蓝牙把电脑声音实时转发到你的蓝牙耳机（实测 `beyerdynamic VERIO 200` 协商 `AAC` 立体声，清澈零电流声）。
+  - 电脑端采用 **Windows WASAPI Loopback** 免驱抓取，经现有 USB 隧道传输 **48 kHz / 16-bit 无损 PCM（1536 kbps）**，红米 9A 原生 `AudioTrack` 播放；**蓝牙耳机一连上自动开启传声、放回耳机盒自动停播**（绝不在办公室意外外放）。
 - **🕒 专注时钟屏保**：轻触顶部居中时间胶囊，一键切换极简黑底大字号专注时钟；轻触屏幕任意位置秒回监控。
 - **🔋 开关机全自动电源联动 & 无黑窗托盘**：
   - 主力机 [tray.py](tray.py) 监听 Win32 `WM_QUERYENDSESSION` / `WM_ENDSESSION` / `WM_POWERBROADCAST`：开机/唤醒自动亮屏打开，关机/休眠/退出托盘立即熄屏。
@@ -63,7 +67,7 @@
 
 ### 2. 红米 9A 物理机实拍截图（`adb screencap` 原图）
 
-> 真实运行在 **红米 9A（800×360 逻辑横屏）** 12 KB 原生沉浸全屏套壳中的实时画面：`.245` 今日消耗 `69.1M`、`.85` 今日消耗 `18.9M` 且内存达 `85%` 触发琥珀色高亮预警。
+> 真实运行在 **红米 9A（800×360 逻辑横屏）** 原生沉浸全屏壳中的实时画面：顶部已自动点亮绿色 **`🎧 蓝牙传声`**（连接 `beyerdynamic VERIO 200`），双机实时监控与今日 Token 同步呈现。
 
 <div align="center">
   <img src="docs/images/live-redmi9a.png" alt="红米 9A 实机运行截图" width="96%" />
@@ -87,19 +91,73 @@
 
 ---
 
+## 🎧 USB 蓝牙耳机音频桥：为什么这么做 & 怎么实现的
+
+<div align="center">
+  <img src="docs/images/audio-bridge-architecture.png" alt="USB 蓝牙耳机音频桥架构与工程决策" width="100%" />
+</div>
+
+### 为什么做这个功能？
+- **解决公司台式机无蓝牙痛点**：很多办公主机不带蓝牙网卡，或受公司合规限制不方便外接 USB 蓝牙适配器 / 安装闭源虚拟声卡驱动；而桌面上原本就插着一根 USB 数据线的红米 9A 天生自带蓝牙模块。
+- **不装带广告的第三方中转软件**：市面上的无线音频转发 App（AudioRelay / SoundWire 等）要么走公司 Wi-Fi 被设备隔离拦住，要么免费版限流/弹窗，且无法和桌面监控中控台融合。
+- **把现成 USB 通道价值榨干**：既然已经建立了 `adb reverse tcp:8789` 单线 USB 隧道，直接复用同一端口就能零成本多出一条 **1536 kbps 无损局域音频通道**。
+
+### 它是怎么实现的？（四段式全链路）
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Win as Windows 主力机 (.245)
+    participant Srv as FastAPI + AudioBridge (127.0.0.1:8789)
+    participant Apk as 红米 9A 原生壳 (Hub.java AudioTrack)
+    participant BT as 蓝牙耳机 (VERIO 200 · A2DP AAC)
+
+    BT-->>Apk: 蓝牙耳机连上手机 (AudioDeviceCallback)
+    Apk->>Srv: 自动发起 GET /api/audio/stream (经 USB adb reverse)
+    Srv->>Win: 按需开启 WASAPI Loopback (10ms 回调, 48kHz/16-bit/立体声)
+    Srv-->>Apk: 响应头 X-Audio-Rate/Channels + 严格 4 字节对齐无损 PCM 流
+    loop 持续低延迟播放
+        Win->>Srv: 实时系统音频帧 (活跃期 100ms 宽限不插静音)
+        Srv->>Apk: 1536 kbps 原始 PCM (零编解码压缩)
+        Apk->>Apk: carry 余字节 4 字节对齐 → 140ms 平滑 AudioTrack
+        Apk->>BT: Android USAGE_MEDIA → A2DP AAC 立体声输出
+    end
+    BT-->>Apk: 耳机入盒断开蓝牙
+    Apk->>Srv: 自动断开 HTTP 流 (防止手机外放社死)
+    Srv->>Win: 无订阅客户端 → 立即释放 WASAPI (回到 0% CPU)
+```
+
+### 实测踩坑与关键工程优化
+1. **为什么直接传原始 PCM 而不做 Opus/MP3 压缩？**
+   - USB 2.0 理论带宽 480 Mbps，`48 kHz / 16-bit / 立体声` 未压缩 PCM 仅占 **192 KB/s（1.5 Mbps）**，连 USB 带宽的 1% 都不到；
+   - 省去两端编解码既换来 **电脑 → 手机 100% 无损原声**，也避免红米 9A 弱算力 Helio G25 解码发烫。
+2. **为什么必须放进原生 [Hub.java](android/Hub.java) `AudioTrack`，而不是网页 WebAudio？**
+   - 网页播放受浏览器手势激活限制、容易因 JS GC 爆音，且无法感知系统蓝牙设备插拔；
+   - 原生 `AudioTrack` 跑在 `THREAD_PRIORITY_URGENT_AUDIO` 独立线程，结合 `AudioManager.AudioDeviceCallback` 实现 **「耳机一连上自动传声、一断开自动停播防外放」**，无需每次手动点按钮。
+3. **如何彻底消灭「大电流声 / 咔哒杂音」？**
+   - **TCP 4 字节 PCM 帧对齐**：16-bit 立体声每帧 4 字节，`InputStream.read()` 任意拆包一旦差 1 字节就会让高低字节错位变成刺耳电流白噪。我们在服务端按帧打包，并在安卓端加入 `carry` 余字节拼接缓冲，保证写入 `AudioTrack` 的每笔数据严格 4 字节对齐；
+   - **100ms 活跃宽限期**：WASAPI 回调在真实播放时偶尔会抖动 0.5ms，过去超时立刻塞 20ms 静音会在正弦波中间切出噪点；改为 **10ms 回调 + 100ms 活跃宽限期** 后，440 Hz 连续正弦波实测 **零丢帧、零跳变**；
+   - **平滑缓冲适配**：针对 Helio G25 与蓝牙 A2DP（44.1 kHz 重采样）采用 `140ms` 常规混音缓冲（关闭易欠载的 `LOW_LATENCY` 标志），`AudioFlinger` 实测 `underrun = 0`。
+4. **最佳音质设置建议**
+   - Windows 播放设备保持默认 **`16 位，48000 Hz`**，把 **Windows 系统主音量拉到 `100%`**（让 WASAPI Loopback 捕获完整 16-bit 动态范围，避免系统音量过低 + 手机蓝牙音量过低叠加导致 `-45 dB` 衰减），平时只用**手机音量键或耳机触控**调节音量即可。
+
+---
+
 ## 🏗️ 系统架构
 
 ```mermaid
 flowchart LR
     subgraph Phone["📱 红米 9A（800×360 横屏）"]
-        APK["12 KB 原生 WebView APK<br/>local.desktophub.office/.Hub<br/>沉浸全屏 · 常亮 · 仅限 127.0.0.1"]
+        APK["15 KB 原生 WebView + AudioTrack APK<br/>local.desktophub.office/.Hub<br/>沉浸全屏 · 常亮 · 蓝牙自动传声"]
+        BT["🎧 蓝牙耳机<br/>A2DP AAC 立体声"]
+        APK -- "蓝牙音频" --> BT
     end
 
     subgraph Primary["💻 主力机（.245 · Windows）"]
         TRAY["tray.py 系统托盘 + PowerWatcher<br/>开关机/休眠自动亮熄屏 · 开机自启"]
         API["FastAPI 本地回环服务<br/>仅绑定 127.0.0.1:8789<br/>Host/Origin 严格校验 · WS 1s 推送"]
         ADB["AdbGuard 守护线程<br/>3s 拔插自愈 · adb reverse"]
-        LMON["本机采集器<br/>CPU/RAM/Hz/开机时间<br/>Antigravity Hook + 日志<br/>CC-Switch SQLite (10m 缓存)"]
+        LMON["本机采集与音频桥<br/>CPU/RAM/Hz/开机时间 · Antigravity<br/>CC-Switch SQLite (10m 缓存)<br/>WASAPI Loopback 无损音频流"]
         TRAY --> API
         TRAY --> ADB
         API --> LMON
@@ -166,14 +224,15 @@ python -m venv .venv
 - 右键托盘图标勾选 **「☑ 开机自启动」** 即可重启自动后台运行（移动 EXE 目录后会自动更新自启路径）；
 - 也可直接源码调试运行：`python agent.py --port 8790 --no-tray`（可选 `--token <密钥> --allow <主力机IP>`）。
 
-### 4. 红米 9A（旧手机端）部署与 12 KB 原生沉浸全屏 APK
+### 4. 红米 9A（旧手机端）部署与原生沉浸全屏 APK
 
 **手机端一次性设置（开发者选项）**：
 1. 打开 **USB 调试**、**USB 安装**；
 2. 打开 **不锁定屏幕（充电时屏幕不会休眠）** 与 **直接进入系统（关闭锁屏密码）**；
-3. 关闭三项系统动画缩放，保持低功耗流畅。
+3. 关闭三项系统动画缩放，保持低功耗流畅；
+4. 在手机系统蓝牙里配对你的蓝牙耳机（后续戴上耳机自动连上手机，App 会自动进入 **`🎧 蓝牙传声`**，放回耳机盒自动停播）。
 
-**构建并安装 12 KB 零 Gradle 原生全屏壳**（锁定横屏、隐藏状态栏/导航条、屏幕常亮、断线自动重试）：
+**构建并安装 15 KB 零 Gradle 原生全屏与音频壳**（锁定横屏、隐藏状态栏/导航条、屏幕常亮、断线自动重试、原生 `AudioTrack` 蓝牙传声）：
 
 ```powershell
 .\.venv\Scripts\python.exe android\build.py
@@ -238,6 +297,8 @@ python -m venv .venv
 | 主力机 `:8789` | `POST /api/ai/focus` | 恢复/置顶/启动对应主机上的 `antigravity` 或 `codex` |
 | 主力机 `:8789` | `POST /api/desktop` | 触发主机或副机一键显示桌面（`Win+D`） |
 | 主力机 `:8789` | `POST /api/ai/event` | 接收本机 Antigravity Hook 实时事件 |
+| 主力机 `:8789` | `GET /api/audio/status` | 查询本机 WASAPI Loopback 设备、采样率与当前传声客户端数 |
+| 主力机 `:8789` | `GET /api/audio/stream` | 流式推送 48kHz / 16-bit 立体声无损 PCM 供手机端 `AudioTrack` 播放 |
 | 副机 `:8790` | `GET /metrics` | 0ms 返回后台缓存的副机硬件、AI 状态与 CC-Switch Token |
 | 副机 `:8790` | `POST /focus` · `POST /desktop` | 副机窗口置顶/托盘唤醒/启动与显示桌面 |
 
@@ -249,24 +310,25 @@ desktop-hub/
 ├── agent.py                    # 副机独立探针（无黑窗托盘 EXE 源码，内置自启与日志轮转）
 ├── start.bat                   # 主力机一键启动脚本
 ├── office.example.json         # 双机配置模板
-├── tests.py                    # 单元测试套件（11 项全覆盖）
+├── tests.py                    # 单元测试套件（12 项全覆盖）
 ├── server/
-│   ├── main.py                 # FastAPI 本地回环服务与 WebSocket 聚合推送
+│   ├── main.py                 # FastAPI 本地回环服务、WS 推送与 PCM 音频流接口
 │   ├── machine.py              # 本机 CPU/RAM/IO/刷新率/开机时间/Token 采样
 │   ├── remote.py               # 副机 HTTP 拉取（3 次离线防抖）与切窗转发
 │   ├── ai_tracker.py           # Antigravity + Codex 桌面版双通道状态追踪引擎
 │   ├── token_usage.py          # CC-Switch SQLite 只读统计与 10 分钟缓存
+│   ├── audio_bridge.py         # Windows WASAPI Loopback 免驱音频捕获与广播器
 │   ├── launcher.py             # Win32 托盘唤醒、强制置顶与 MSIX Codex 启动器
 │   ├── adb_guard.py            # USB ADB 断线自愈守护与手机亮/熄屏控制
 │   ├── autostart.py            # Windows HKCU Run 注册表开机自启管理
 │   └── hub.ico                 # 应用与托盘图标
 ├── web/
 │   ├── index.html              # 零构建极简暗色前端（800×360 适配）
-│   ├── style.css               # 环形表盘 + Token 高亮条 + AI 竖卡 + 专注时钟
+│   ├── style.css               # 环形表盘 + Token 高亮条 + 蓝牙按钮 + AI 竖卡
 │   ├── app.js                  # ES2018 原生脚本（Chromium 97 兼容）
 │   └── sprites/                # Gemini 娘 & GPT 白龙娘 6 套透明 Animated WebP
 ├── android/
-│   ├── Hub.java                # 12 KB 零 Gradle 原生沉浸全屏 WebView 壳
+│   ├── Hub.java                # 15 KB 零 Gradle 原生沉浸全屏 + AudioTrack 蓝牙传声壳
 │   ├── AndroidManifest.xml     # 横屏锁定与硬件加速配置
 │   └── build.py                # 一键编译签名 APK 脚本
 ├── scripts/
@@ -284,4 +346,4 @@ desktop-hub/
 .\.venv\Scripts\python.exe -m unittest tests.py -v
 ```
 
-涵盖本地回环 Host/Origin 守卫、WebSocket 双机与 AI 三卡推送、Codex 长思考/完成日志解析、CC-Switch 三种语义 Token 统计与缓存、ADB 隧道与熄屏控制、以及 Windows 注册表开机自启动全链路。
+涵盖本地回环 Host/Origin 守卫、WebSocket 双机与 AI 三卡推送、Codex 长思考/完成日志解析、CC-Switch 三种语义 Token 统计与缓存、WASAPI 音频桥声道归一化与接口保护、ADB 隧道与熄屏控制、以及 Windows 注册表开机自启动全链路。

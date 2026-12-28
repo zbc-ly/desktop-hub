@@ -33,7 +33,7 @@ import win32con as C
 import win32gui
 from PIL import Image, ImageDraw
 
-from server import autostart, main, token_usage
+from server import audio_bridge, autostart, main, token_usage
 
 AUTOSTART_NAME = 'DesktopHubOffice'
 LEGACY_SHORTCUT = autostart.legacy_startup_shortcut('Desktop Hub Office.lnk')
@@ -251,6 +251,7 @@ async def run(port, use_adb=True, auto_open=True):
     try:
         await server.serve()
     finally:
+        audio_bridge.bridge.shutdown()
         watcher.stop()
         main.guard.stop()
         icon.stop()

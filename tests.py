@@ -12,7 +12,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import agent
-from server import adb_guard, ai_tracker, autostart, machine, main, remote, token_usage
+from server import adb_guard, ai_tracker, audio_bridge, autostart, machine, main, remote, token_usage
 
 
 def _proc(stdout='', stderr='', returncode=0):
@@ -245,6 +245,30 @@ class OfficeHubTest(unittest.TestCase):
             self.assertFalse(autostart.is_enabled(key_name))
         finally:
             autostart.set_enabled(key_name, '', False)
+
+    def test_audio_bridge_status_and_channel_norm(self):
+        res = self.client.get('/api/audio/status')
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertTrue(body['ok'])
+        self.assertIn('supported', body)
+        self.assertIn('rate', body)
+
+        bad = self.client.get('/api/audio/status', headers={'host': '192.168.1.10:8789'})
+        self.assertEqual(bad.status_code, 403)
+
+        # Mono int16 [100, -200] -> Stereo int16 [100, 100, -200, -200]
+        import array
+        mono = array.array('h', [100, -200]).tobytes()
+        stereo = array.array('h')
+        stereo.frombytes(audio_bridge._to_stereo_int16(mono, 1))
+        self.assertEqual(list(stereo), [100, 100, -200, -200])
+
+        # 4-ch surround -> front L/R pair
+        quad = array.array('h', [10, 20, 30, 40, 50, 60, 70, 80]).tobytes()
+        down = array.array('h')
+        down.frombytes(audio_bridge._to_stereo_int16(quad, 4))
+        self.assertEqual(list(down), [10, 20, 50, 60])
 
     def test_agent_and_remote_fetch(self):
         srv = ThreadingHTTPServer(('127.0.0.1', 0), agent.make_handler(token='secret-123', allowed_ip='127.0.0.1'))

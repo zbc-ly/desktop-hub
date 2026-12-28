@@ -153,6 +153,58 @@ body {
   white-space: nowrap;
 }
 
+.audio-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 10px;
+  padding: 2px 9px;
+  height: 22px;
+  border-radius: 99px;
+  background: rgba(20, 26, 38, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #9eb0c8;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.audio-btn:active {
+  transform: scale(0.94);
+}
+
+.audio-ico {
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+
+.audio-btn.bt-ready {
+  border-color: rgba(88, 184, 255, 0.45);
+  color: #b7dcff;
+}
+
+.audio-btn.is-connecting {
+  border-color: rgba(255, 176, 32, 0.65);
+  background: rgba(255, 176, 32, 0.14);
+  color: #ffd166;
+}
+
+.audio-btn.is-on {
+  border-color: rgba(56, 232, 255, 0.78);
+  background: rgba(56, 232, 255, 0.16);
+  color: #78f8ff;
+  box-shadow: 0 0 10px rgba(56, 232, 255, 0.28);
+}
+
+.audio-btn.is-on.bt-ready {
+  border-color: rgba(74, 250, 153, 0.82);
+  background: rgba(74, 250, 153, 0.16);
+  color: #74ffb4;
+  box-shadow: 0 0 10px rgba(74, 250, 153, 0.3);
+}
+
 .fs-btn {
   margin-left: 8px;
   padding: 2px 8px;

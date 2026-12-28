@@ -315,6 +315,9 @@
   var zenHm = $('zen-hm');
   var zenDate = $('zen-date');
   var fsBtn = $('fs-btn');
+  var audioBtn = $('audio-btn');
+  var audioTxt = $('audio-txt');
+  var audioState = { native: false, enabled: false, streaming: false, bluetooth: false, btName: '', error: '' };
 
   var localView = createPcView('local');
   var remoteView = createPcView('remote');
@@ -417,10 +420,68 @@
     }
   }
 
+  function renderAudioButton(st) {
+    if (!audioBtn || !audioTxt) return;
+    if (st) audioState = st;
+    var cls = 'audio-btn';
+    if (audioState.bluetooth) cls += ' bt-ready';
+    if (audioState.enabled) {
+      if (audioState.streaming) {
+        cls += ' is-on';
+        audioTxt.textContent = audioState.bluetooth ? '蓝牙传声' : '传声中';
+      } else {
+        cls += ' is-connecting';
+        audioTxt.textContent = '连接中';
+      }
+    } else {
+      audioTxt.textContent = audioState.bluetooth ? '蓝牙就绪' : '耳机';
+    }
+    audioBtn.className = cls;
+  }
+
+  window.__onHubAudioState = function (st) {
+    var prevErr = audioState.error;
+    renderAudioButton(st);
+    if (st && st.enabled && st.error && st.error !== prevErr) {
+      showToast('音频转发异常：' + st.error, true);
+    }
+  };
+
+  function toggleAudioBridge() {
+    var nativeBridge = window.DesktopHubAudio;
+    if (!nativeBridge || typeof nativeBridge.toggle !== 'function') {
+      showToast('请在红米 9A App 屏幕上点击开启蓝牙传声', false);
+      return;
+    }
+    try {
+      var on = nativeBridge.toggle();
+      var raw = nativeBridge.getState ? nativeBridge.getState() : '';
+      if (raw) renderAudioButton(JSON.parse(raw));
+      if (on) {
+        if (audioState.bluetooth) {
+          showToast('🎧 已开启电脑音频 → ' + (audioState.btName || '蓝牙耳机'), false);
+        } else {
+          showToast('🎧 已开启传声（手机连上蓝牙耳机自动切换）', false);
+        }
+      } else {
+        showToast('已关闭电脑音频转发', false);
+      }
+    } catch (e) {
+      showToast('切换音频失败', true);
+    }
+  }
+
   $('local-desk-btn').addEventListener('click', function () { toggleDesktop('local'); });
   $('remote-desk-btn').addEventListener('click', function () { toggleDesktop('remote'); });
   $('clock-pill').addEventListener('click', function () { zenClock.hidden = false; });
   zenClock.addEventListener('click', function () { zenClock.hidden = true; });
+  if (audioBtn) audioBtn.addEventListener('click', toggleAudioBridge);
+
+  if (window.DesktopHubAudio && typeof window.DesktopHubAudio.getState === 'function') {
+    try {
+      renderAudioButton(JSON.parse(window.DesktopHubAudio.getState()));
+    } catch (e) {}
+  }
 
   if (navigator.userAgent.indexOf('DesktopHubOffice/') !== -1) {
     fsBtn.hidden = true;

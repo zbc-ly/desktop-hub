@@ -1,16 +1,17 @@
 """Local-only FastAPI server for the office USB dual-PC & AI status monitor."""
 import asyncio
 import logging
+import queue
 import time
 from typing import Optional
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import adb_guard, launcher, machine, remote
+from . import adb_guard, audio_bridge, launcher, machine, remote
 
 DEFAULT_PORT = 8789
 ALLOWED_HOSTS = {'127.0.0.1', 'localhost'}
@@ -159,6 +160,7 @@ async def health(request: Request):
             'local': data.get('local', {}).get('tokens'),
             'remote': data.get('remote', {}).get('tokens'),
         },
+        'audio': audio_bridge.bridge.status(),
         'aiCards': data.get('aiCards', []),
         'stamp': stamp,
         'adb': guard.snapshot(),
@@ -243,6 +245,90 @@ async def adb_open(request: Request):
     return {'ok': state.get('status') == 'connected', 'adb': state}
 
 
+@app.get('/api/audio/status')
+async def audio_status(request: Request):
+    if not check_origin(request, require_origin=False):
+        raise HTTPException(403, 'Forbidden host')
+    st = audio_bridge.bridge.status()
+    if not st.get('device') and st.get('supported'):
+        probe = await asyncio.to_thread(audio_bridge.bridge.probe_device)
+        st.update({k: v for k, v in probe.items() if k in ('device', 'rate', 'channels', 'error') and v})
+    return {'ok': True, **st}
+
+
+@app.get('/api/audio/stream')
+async def audio_stream(request: Request):
+    if not check_origin(request, require_origin=False):
+        raise HTTPException(403, 'Forbidden host')
+    try:
+        q, meta = await asyncio.to_thread(audio_bridge.bridge.subscribe)
+    except Exception as exc:
+        raise HTTPException(503, f'无法捕获电脑音频: {exc}')
+
+    async def gen():
+        rate = meta['rate']
+        channels = meta['channels']
+        frame_bytes = channels * 2
+        chunk_sec = 0.020
+        chunk_bytes = int(rate * chunk_sec) * frame_bytes
+        silence = bytes(chunk_bytes)
+        idle_grace = 0.10  # Never inject silence during active WASAPI playback jitter
+        last_real_at = time.monotonic()
+        next_sil_at = last_real_at
+        buf = bytearray()
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                now_t = time.monotonic()
+                in_silence = (now_t - last_real_at) >= idle_grace
+                timeout = chunk_sec if in_silence else 0.05
+                try:
+                    chunk = await asyncio.to_thread(q.get, True, timeout)
+                    if chunk:
+                        last_real_at = time.monotonic()
+                        next_sil_at = last_real_at
+                        buf.extend(chunk)
+                        # Drain any additional queued frames immediately to minimize jitter
+                        while True:
+                            try:
+                                extra = q.get_nowait()
+                                if extra:
+                                    buf.extend(extra)
+                            except queue.Empty:
+                                break
+                        # Emit exact frame-aligned chunks (always multiples of frame_bytes)
+                        send_len = (len(buf) // frame_bytes) * frame_bytes
+                        if send_len > 0:
+                            out = bytes(buf[:send_len])
+                            del buf[:send_len]
+                            yield out
+                except queue.Empty:
+                    now_t = time.monotonic()
+                    if now_t - last_real_at >= idle_grace:
+                        if buf:
+                            send_len = (len(buf) // frame_bytes) * frame_bytes
+                            if send_len > 0:
+                                out = bytes(buf[:send_len])
+                                del buf[:send_len]
+                                yield out
+                            buf.clear()
+                        if now_t >= next_sil_at:
+                            next_sil_at = now_t + chunk_sec
+                            yield silence
+        finally:
+            audio_bridge.bridge.unsubscribe(q)
+
+    headers = {
+        'Cache-Control': 'no-store',
+        'X-Audio-Rate': str(meta['rate']),
+        'X-Audio-Channels': str(meta['channels']),
+        'X-Audio-Bits': str(meta['bits']),
+        'X-Audio-Device': quote(str(meta.get('device', '')), safe=''),
+    }
+    return StreamingResponse(gen(), media_type='application/octet-stream', headers=headers)
+
+
 @app.websocket('/ws')
 async def stream(ws: WebSocket):
     if not check_origin(ws, require_origin=True):
@@ -308,4 +394,5 @@ if __name__ == '__main__':
             ws='websockets-sansio',
         )
     finally:
+        audio_bridge.bridge.shutdown()
         guard.stop()
