@@ -272,7 +272,9 @@ async def audio_stream(request: Request):
         chunk_sec = 0.020
         chunk_bytes = int(rate * chunk_sec) * frame_bytes
         silence = bytes(chunk_bytes)
-        idle_grace = 0.10  # Never inject silence during active WASAPI playback jitter
+        keepalive = bytes(frame_bytes)  # 4-byte aligned single silent frame
+        idle_grace = 0.10       # Never inject silence during active WASAPI jitter
+        deep_idle_after = 2.80  # After AudioTrack enters 2.5s standby, drop to 1 Hz keepalive
         last_real_at = time.monotonic()
         next_sil_at = last_real_at
         buf = bytearray()
@@ -281,8 +283,13 @@ async def audio_stream(request: Request):
                 if await request.is_disconnected():
                     break
                 now_t = time.monotonic()
-                in_silence = (now_t - last_real_at) >= idle_grace
-                timeout = chunk_sec if in_silence else 0.05
+                silent_for = now_t - last_real_at
+                if silent_for >= deep_idle_after:
+                    timeout = 1.0
+                elif silent_for >= idle_grace:
+                    timeout = chunk_sec
+                else:
+                    timeout = 0.05
                 try:
                     chunk = await asyncio.to_thread(q.get, True, timeout)
                     if chunk:
@@ -305,7 +312,8 @@ async def audio_stream(request: Request):
                             yield out
                 except queue.Empty:
                     now_t = time.monotonic()
-                    if now_t - last_real_at >= idle_grace:
+                    silent_for = now_t - last_real_at
+                    if silent_for >= idle_grace:
                         if buf:
                             send_len = (len(buf) // frame_bytes) * frame_bytes
                             if send_len > 0:
@@ -313,7 +321,11 @@ async def audio_stream(request: Request):
                                 del buf[:send_len]
                                 yield out
                             buf.clear()
-                        if now_t >= next_sil_at:
+                        if silent_for >= deep_idle_after:
+                            if now_t >= next_sil_at:
+                                next_sil_at = now_t + 1.0
+                                yield keepalive
+                        elif now_t >= next_sil_at:
                             next_sil_at = now_t + chunk_sec
                             yield silence
         finally:

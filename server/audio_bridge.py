@@ -114,7 +114,13 @@ class AudioBridge:
 
     def _ensure_started_locked(self) -> None:
         if self._stream is not None:
-            return
+            try:
+                if self._stream.is_active():
+                    return
+            except Exception:
+                pass
+            log.warning('WASAPI loopback stream became inactive, reopening...')
+            self._stop_locked()
         if pyaudio is None:
             self._error = '未安装 pyaudiowpatch'
             raise RuntimeError(self._error)
