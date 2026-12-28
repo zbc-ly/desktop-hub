@@ -2,7 +2,14 @@ package local.desktophub.office;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.bluetooth.BluetoothA2dp;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothClass;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothProfile;
 import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
@@ -15,6 +22,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.provider.Settings;
+import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -29,25 +38,75 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.List;
+import java.util.Set;
 
 public final class Hub extends Activity {
+    private static final String TAG = "DesktopHubOffice";
     private static final String TARGET_HOST = "127.0.0.1:8789";
     private static final String TARGET_URL = "http://" + TARGET_HOST + "/";
     private static final String AUDIO_STREAM_URL = TARGET_URL + "api/audio/stream";
 
+    private static final String PREFS_BT = "hub_bt";
+    private static final String KEY_BT_MAC = "last_bt_mac";
+    private static final String KEY_BT_NAME = "last_bt_name";
+    private static final long AUTO_RECONNECT_INTERVAL_MS = 20000L;
+    private static final long SILENCE_STANDBY_MS = 2500L;
+
     private WebView web;
     private AudioManager audioManager;
     private AudioDeviceCallback audioDeviceCallback;
+    private BluetoothAdapter btAdapter;
+    private volatile BluetoothA2dp a2dpProxy;
+    private volatile boolean a2dpConnectSupported = true;
+    private volatile boolean reconnectingBt = false;
     private final AudioStreamer audioStreamer = new AudioStreamer();
     private volatile boolean userMuted = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
+
     private final Runnable retryLoad = new Runnable() {
         @Override
         public void run() {
             if (!isFinishing() && web != null) {
                 web.loadUrl(TARGET_URL);
+            }
+        }
+    };
+
+    private final Runnable btReconnectTick = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing()) return;
+            try {
+                if (!userMuted && findBluetoothOutputName().isEmpty()) {
+                    tryReconnectLastBluetooth(false);
+                }
+            } finally {
+                handler.postDelayed(this, AUTO_RECONNECT_INTERVAL_MS);
+            }
+        }
+    };
+
+    private final BluetoothProfile.ServiceListener a2dpListener = new BluetoothProfile.ServiceListener() {
+        @Override
+        public void onServiceConnected(int profile, BluetoothProfile proxy) {
+            if (profile == BluetoothProfile.A2DP && proxy instanceof BluetoothA2dp) {
+                a2dpProxy = (BluetoothA2dp) proxy;
+                rememberConnectedA2dp();
+                syncAutoAudio(false);
+                if (!userMuted && findBluetoothOutputName().isEmpty()) {
+                    tryReconnectLastBluetooth(false);
+                }
+            }
+        }
+
+        @Override
+        public void onServiceDisconnected(int profile) {
+            if (profile == BluetoothProfile.A2DP) {
+                a2dpProxy = null;
             }
         }
     };
@@ -68,6 +127,149 @@ public final class Hub extends Activity {
             }
         }
         return sb.toString();
+    }
+
+    private SharedPreferences btPrefs() {
+        return getSharedPreferences(PREFS_BT, MODE_PRIVATE);
+    }
+
+    private void saveLastBluetooth(String mac, String name) {
+        if (mac == null || mac.isEmpty()) return;
+        btPrefs().edit()
+                .putString(KEY_BT_MAC, mac)
+                .putString(KEY_BT_NAME, name != null ? name : "")
+                .apply();
+    }
+
+    private void rememberConnectedA2dp() {
+        BluetoothA2dp proxy = a2dpProxy;
+        if (proxy == null) return;
+        try {
+            List<BluetoothDevice> connected = proxy.getConnectedDevices();
+            if (connected != null && !connected.isEmpty()) {
+                BluetoothDevice dev = connected.get(0);
+                if (dev != null && dev.getAddress() != null) {
+                    saveLastBluetooth(dev.getAddress(), dev.getName());
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private BluetoothDevice findTargetBondedHeadset() {
+        BluetoothAdapter adapter = btAdapter;
+        if (adapter == null) return null;
+        try {
+            if (!adapter.isEnabled()) return null;
+            Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+            if (bonded == null || bonded.isEmpty()) return null;
+
+            String savedMac = btPrefs().getString(KEY_BT_MAC, "");
+            if (savedMac != null && !savedMac.isEmpty()) {
+                for (BluetoothDevice d : bonded) {
+                    if (savedMac.equalsIgnoreCase(d.getAddress())) {
+                        return d;
+                    }
+                }
+            }
+
+            // Fallback: pick first bonded audio headset/headphone device
+            for (BluetoothDevice d : bonded) {
+                BluetoothClass cls = d.getBluetoothClass();
+                if (cls != null && cls.getMajorDeviceClass() == BluetoothClass.Device.Major.AUDIO_VIDEO) {
+                    saveLastBluetooth(d.getAddress(), d.getName());
+                    return d;
+                }
+            }
+            // Last fallback: single bonded device
+            if (bonded.size() == 1) {
+                BluetoothDevice only = bonded.iterator().next();
+                saveLastBluetooth(only.getAddress(), only.getName());
+                return only;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private String getSavedBtName() {
+        String name = btPrefs().getString(KEY_BT_NAME, "");
+        if (name != null && !name.isEmpty()) return name;
+        BluetoothDevice d = findTargetBondedHeadset();
+        if (d != null) {
+            try {
+                if (d.getName() != null) return d.getName();
+            } catch (Throwable ignored) {
+            }
+        }
+        return "";
+    }
+
+    private boolean invokeA2dpConnect(BluetoothA2dp proxy, BluetoothDevice dev) {
+        try {
+            Method m = BluetoothA2dp.class.getMethod("connect", BluetoothDevice.class);
+            Object res = m.invoke(proxy, dev);
+            Log.i(TAG, "A2DP connect(" + dev.getName() + ") -> " + res);
+            return Boolean.TRUE.equals(res);
+        } catch (Throwable t) {
+            Log.w(TAG, "A2DP connect reflection failed: " + t);
+            a2dpConnectSupported = false;
+            return false;
+        }
+    }
+
+    private boolean tryReconnectLastBluetooth(final boolean openSettingsOnFail) {
+        final BluetoothA2dp proxy = a2dpProxy;
+        final BluetoothDevice target = findTargetBondedHeadset();
+        if (proxy == null || target == null || !a2dpConnectSupported) {
+            if (openSettingsOnFail) {
+                openBluetoothSettings();
+            }
+            return false;
+        }
+        if (reconnectingBt) return true;
+        reconnectingBt = true;
+        pushAudioState();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                boolean ok = false;
+                try {
+                    int state = proxy.getConnectionState(target);
+                    if (state == BluetoothProfile.STATE_CONNECTED || state == BluetoothProfile.STATE_CONNECTING) {
+                        ok = true;
+                    } else {
+                        ok = invokeA2dpConnect(proxy, target);
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "Reconnect BT error: " + t);
+                } finally {
+                    handler.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            reconnectingBt = false;
+                            pushAudioState();
+                        }
+                    }, 3500);
+                }
+                if (!ok && openSettingsOnFail) {
+                    handler.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            openBluetoothSettings();
+                        }
+                    });
+                }
+            }
+        }, "hub-bt-reconnect").start();
+        return true;
+    }
+
+    private void openBluetoothSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+        } catch (Throwable ignored) {
+        }
     }
 
     private String findBluetoothOutputName() {
@@ -95,11 +297,15 @@ public final class Hub extends Activity {
     private String buildAudioStateJson() {
         String btName = findBluetoothOutputName();
         boolean hasBt = btName.length() > 0;
+        String savedName = hasBt ? btName : getSavedBtName();
         return "{\"native\":true"
                 + ",\"enabled\":" + audioStreamer.isEnabled()
                 + ",\"streaming\":" + audioStreamer.isStreaming()
+                + ",\"playing\":" + audioStreamer.isPlayingAudio()
                 + ",\"bluetooth\":" + hasBt
+                + ",\"reconnecting\":" + reconnectingBt
                 + ",\"btName\":\"" + jsonEsc(btName) + "\""
+                + ",\"savedBtName\":\"" + jsonEsc(savedName) + "\""
                 + ",\"error\":\"" + jsonEsc(audioStreamer.getError()) + "\"}";
     }
 
@@ -121,6 +327,8 @@ public final class Hub extends Activity {
     private void syncAutoAudio(boolean resetMuteOnBtConnect) {
         boolean hasBt = findBluetoothOutputName().length() > 0;
         if (hasBt) {
+            rememberConnectedA2dp();
+            reconnectingBt = false;
             if (resetMuteOnBtConnect) {
                 userMuted = false;
             }
@@ -139,10 +347,42 @@ public final class Hub extends Activity {
     private final class JsAudioBridge {
         @JavascriptInterface
         public boolean toggle() {
+            boolean hasBt = findBluetoothOutputName().length() > 0;
+            if (!hasBt && !audioStreamer.isEnabled()) {
+                // One-tap reconnect to remembered Bluetooth headset instead of blasting phone speaker
+                userMuted = false;
+                if (findTargetBondedHeadset() != null && a2dpConnectSupported) {
+                    tryReconnectLastBluetooth(true);
+                    return false;
+                }
+                handler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        openBluetoothSettings();
+                    }
+                });
+                return false;
+            }
             boolean next = !audioStreamer.isEnabled();
             userMuted = !next;
             audioStreamer.setEnabled(next);
             return next;
+        }
+
+        @JavascriptInterface
+        public boolean reconnectBluetooth() {
+            userMuted = false;
+            return tryReconnectLastBluetooth(true);
+        }
+
+        @JavascriptInterface
+        public void openBluetoothSettings() {
+            handler.post(new Runnable() {
+                @Override
+                public void run() {
+                    Hub.this.openBluetoothSettings();
+                }
+            });
         }
 
         @JavascriptInterface
@@ -158,9 +398,21 @@ public final class Hub extends Activity {
         }
     }
 
+    private static boolean hasAudibleSound(byte[] buf, int len) {
+        // Fast peak check (~1/4 samples, > 12 out of 32767 ≈ -68 dBFS)
+        for (int i = 0; i + 1 < len; i += 8) {
+            int sample = (buf[i + 1] << 8) | (buf[i] & 0xff);
+            if (sample > 12 || sample < -12) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private final class AudioStreamer {
         private volatile boolean enabled = false;
         private volatile boolean streaming = false;
+        private volatile boolean playingAudio = false;
         private volatile String lastError = "";
         private volatile HttpURLConnection activeConn = null;
         private Thread worker = null;
@@ -171,6 +423,10 @@ public final class Hub extends Activity {
 
         boolean isStreaming() {
             return streaming;
+        }
+
+        boolean isPlayingAudio() {
+            return playingAudio;
         }
 
         String getError() {
@@ -195,6 +451,7 @@ public final class Hub extends Activity {
                 worker.start();
             } else {
                 streaming = false;
+                playingAudio = false;
                 HttpURLConnection conn = activeConn;
                 if (conn != null) {
                     try {
@@ -271,9 +528,12 @@ public final class Hub extends Activity {
                             .setBufferSizeInBytes(targetBuf)
                             .build();
 
-                    track.play();
+                    // Stay paused while PC is silent so Bluetooth Multipoint releases A2DP to personal phone!
+                    boolean trackPlaying = false;
+                    long lastSoundMs = 0L;
                     lastError = "";
                     streaming = true;
+                    playingAudio = false;
                     pushAudioState();
 
                     // Maintain exact PCM frame alignment across arbitrary TCP read splits!
@@ -286,7 +546,25 @@ public final class Hub extends Activity {
                         int total = carry + n;
                         int aligned = (total / frameBytes) * frameBytes;
                         if (aligned > 0) {
-                            track.write(buf, 0, aligned, AudioTrack.WRITE_BLOCKING);
+                            long now = System.currentTimeMillis();
+                            if (hasAudibleSound(buf, aligned)) {
+                                lastSoundMs = now;
+                                if (!trackPlaying) {
+                                    track.play();
+                                    trackPlaying = true;
+                                    playingAudio = true;
+                                }
+                                track.write(buf, 0, aligned, AudioTrack.WRITE_BLOCKING);
+                            } else if (trackPlaying) {
+                                if (now - lastSoundMs < SILENCE_STANDBY_MS) {
+                                    track.write(buf, 0, aligned, AudioTrack.WRITE_BLOCKING);
+                                } else {
+                                    track.pause();
+                                    track.flush();
+                                    trackPlaying = false;
+                                    playingAudio = false;
+                                }
+                            }
                         }
                         carry = total - aligned;
                         if (carry > 0) {
@@ -300,6 +578,7 @@ public final class Hub extends Activity {
                     }
                 } finally {
                     streaming = false;
+                    playingAudio = false;
                     activeConn = null;
                     if (track != null) {
                         try {
@@ -397,6 +676,14 @@ public final class Hub extends Activity {
             audioManager.registerAudioDeviceCallback(audioDeviceCallback, handler);
         }
 
+        try {
+            btAdapter = BluetoothAdapter.getDefaultAdapter();
+            if (btAdapter != null) {
+                btAdapter.getProfileProxy(this, a2dpListener, BluetoothProfile.A2DP);
+            }
+        } catch (Throwable ignored) {
+        }
+
         web = new WebView(this);
         web.setBackgroundColor(0xff07090c);
         web.setKeepScreenOn(true);
@@ -406,7 +693,7 @@ public final class Hub extends Activity {
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setUserAgentString(s.getUserAgentString() + " DesktopHubOffice/2");
+        s.setUserAgentString(s.getUserAgentString() + " DesktopHubOffice/3");
         web.addJavascriptInterface(new JsAudioBridge(), "DesktopHubAudio");
 
         web.setWebViewClient(new WebViewClient() {
@@ -438,6 +725,7 @@ public final class Hub extends Activity {
         immersive();
         web.loadUrl(TARGET_URL);
         syncAutoAudio(false);
+        handler.postDelayed(btReconnectTick, AUTO_RECONNECT_INTERVAL_MS);
     }
 
     @Override
@@ -449,8 +737,8 @@ public final class Hub extends Activity {
                     immersive();
                     web.loadUrl(TARGET_URL);
                 })
-                .setNeutralButton("退出", (d, w) -> finish())
-                .setNegativeButton("取消", (d, w) -> immersive())
+                .setNeutralButton("蓝牙设置", (d, w) -> openBluetoothSettings())
+                .setNegativeButton("退出", (d, w) -> finish())
                 .setOnDismissListener(d -> immersive())
                 .show();
     }
@@ -471,14 +759,22 @@ public final class Hub extends Activity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacks(btReconnectTick);
+        handler.removeCallbacks(retryLoad);
         audioStreamer.setEnabled(false);
+        if (btAdapter != null && a2dpProxy != null) {
+            try {
+                btAdapter.closeProfileProxy(BluetoothProfile.A2DP, a2dpProxy);
+            } catch (Throwable ignored) {
+            }
+            a2dpProxy = null;
+        }
         if (audioManager != null && audioDeviceCallback != null) {
             try {
                 audioManager.unregisterAudioDeviceCallback(audioDeviceCallback);
             } catch (Throwable ignored) {
             }
         }
-        handler.removeCallbacks(retryLoad);
         if (web != null) web.destroy();
         super.onDestroy();
     }

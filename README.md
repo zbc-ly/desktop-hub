@@ -135,7 +135,10 @@ sequenceDiagram
    - 省去两端编解码既换来 **电脑 → 手机 100% 无损原声**，也避免红米 9A 弱算力 Helio G25 解码发烫。
 2. **为什么必须放进原生 [Hub.java](android/Hub.java) `AudioTrack`，而不是网页 WebAudio？**
    - 网页播放受浏览器手势激活限制、容易因 JS GC 爆音，且无法感知系统蓝牙设备插拔；
-   - 原生 `AudioTrack` 跑在 `THREAD_PRIORITY_URGENT_AUDIO` 独立线程，结合 `AudioManager.AudioDeviceCallback` 实现 **「耳机一连上自动传声、一断开自动停播防外放」**，无需每次手动点按钮。
+   - 原生 `AudioTrack` 跑在 `THREAD_PRIORITY_URGENT_AUDIO` 独立线程，结合 `AudioManager.AudioDeviceCallback` 与 `BluetoothA2dp` Profile 代理实现三大体验：
+     - **戴上即连、入盒即停**：耳机连上自动开播，断开自动停播防外放；
+     - **多点耳机和平共处（智能静音释放 A2DP）**：电脑静音超过 `2.5s` 自动 `pause/flush` 暂停 `AudioTrack`，让蓝牙 `AudioOut` 进入 `Standby: yes` 释放通道给你的主力手机；电脑一出声瞬间唤醒；
+     - **离位返回自动回连**：持久化记住上次连接的蓝牙耳机 MAC（如 `beyerdynamic VERIO 200`），离位断开后后台每 `20s` 温和尝试 A2DP 回连，也可轻触顶栏 **`🎧 重连耳机`** 一键拉回。
 3. **如何彻底消灭「大电流声 / 咔哒杂音」？**
    - **TCP 4 字节 PCM 帧对齐**：16-bit 立体声每帧 4 字节，`InputStream.read()` 任意拆包一旦差 1 字节就会让高低字节错位变成刺耳电流白噪。我们在服务端按帧打包，并在安卓端加入 `carry` 余字节拼接缓冲，保证写入 `AudioTrack` 的每笔数据严格 4 字节对齐；
    - **100ms 活跃宽限期**：WASAPI 回调在真实播放时偶尔会抖动 0.5ms，过去超时立刻塞 20ms 静音会在正弦波中间切出噪点；改为 **10ms 回调 + 100ms 活跃宽限期** 后，440 Hz 连续正弦波实测 **零丢帧、零跳变**；

@@ -425,7 +425,10 @@
     if (st) audioState = st;
     var cls = 'audio-btn';
     if (audioState.bluetooth) cls += ' bt-ready';
-    if (audioState.enabled) {
+    if (audioState.reconnecting && !audioState.bluetooth) {
+      cls += ' is-connecting';
+      audioTxt.textContent = '回连中';
+    } else if (audioState.enabled) {
       if (audioState.streaming) {
         cls += ' is-on';
         audioTxt.textContent = audioState.bluetooth ? '蓝牙传声' : '传声中';
@@ -433,8 +436,10 @@
         cls += ' is-connecting';
         audioTxt.textContent = '连接中';
       }
+    } else if (audioState.bluetooth) {
+      audioTxt.textContent = '蓝牙就绪';
     } else {
-      audioTxt.textContent = audioState.bluetooth ? '蓝牙就绪' : '耳机';
+      audioTxt.textContent = audioState.savedBtName ? '重连耳机' : '耳机';
     }
     audioBtn.className = cls;
   }
@@ -454,17 +459,21 @@
       return;
     }
     try {
+      var wasBt = !!audioState.bluetooth;
+      var wasEnabled = !!audioState.enabled;
       var on = nativeBridge.toggle();
       var raw = nativeBridge.getState ? nativeBridge.getState() : '';
       if (raw) renderAudioButton(JSON.parse(raw));
-      if (on) {
-        if (audioState.bluetooth) {
-          showToast('🎧 已开启电脑音频 → ' + (audioState.btName || '蓝牙耳机'), false);
+      if (!wasBt && !wasEnabled) {
+        if (audioState.savedBtName) {
+          showToast('🎧 正在回连 ' + audioState.savedBtName + '…', false);
         } else {
-          showToast('🎧 已开启传声（手机连上蓝牙耳机自动切换）', false);
+          showToast('已打开手机蓝牙设置，请连接蓝牙耳机', false);
         }
+      } else if (on) {
+        showToast('🎧 已开启电脑音频 → ' + (audioState.btName || '蓝牙耳机'), false);
       } else {
-        showToast('已关闭电脑音频转发', false);
+        showToast('已暂停电脑音频转发', false);
       }
     } catch (e) {
       showToast('切换音频失败', true);
