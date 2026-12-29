@@ -3,214 +3,275 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#05070b">
-  <title>Desktop Hub · 双机与 AI 出击看板</title>
+  <meta name="theme-color" content="#f5ead4">
+  <title>Desktop Hub · 阳光阁楼 AI 桌面小屋</title>
   <link rel="icon" href="/hub.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/css/loft.css">
+  <link rel="stylesheet" href="/css/overlays.css">
 </head>
 <body>
-  <div id="app" class="app">
-    <header class="topbar">
-      <div class="brand">
-        <span class="slashes" aria-hidden="true"></span>
-        <span class="brand-name">DESKTOP HUB</span>
-      </div>
-      <button id="clock-pill" class="clock-pill" type="button" title="切换专注时钟">
-        <strong id="clock-hms" class="clock-hms">--:--:--</strong>
-        <span id="clock-date" class="clock-date">--/-- 星期-</span>
-      </button>
-      <div class="bar-right">
-        <button id="audio-btn" class="audio-btn" type="button" title="电脑声音转发到手机蓝牙耳机" aria-label="电脑声音转发到蓝牙耳机">
-          <svg class="audio-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
-          <span id="audio-txt">耳机</span>
+  <div id="app" class="loft-app">
+    <!-- Top & Mid 80%: 9-Layer Living Loft Studio Scene -->
+    <section id="loft-stage" class="loft-stage" aria-label="二次元 AI 桌面小屋">
+      <!-- L1-L3: Outdoor Sky, Celestial Bodies, Distant City/Trees & 8-Weather Particles -->
+      <canvas id="layer-outdoor" class="layer-canvas layer-outdoor" aria-hidden="true"></canvas>
+
+      <!-- L4: Alpha-cutout Wooden Loft Architecture -->
+      <img class="layer-img layer-room" src="/assets/scene/loft-room-shell.webp" alt="" draggable="false" />
+
+      <!-- Drag-proximity warm furniture highlight indicator -->
+      <div id="furniture-glow" class="furniture-glow" hidden></div>
+
+      <!-- L5/L6: Interactive Hotspots, Living Cat & 3 AI Characters -->
+      <div id="layer-characters" class="layer-entities">
+        <button id="hs-window" class="hotspot hs-window" type="button" title="点击查看实时天气与预报" aria-label="查看天气"></button>
+        <button id="hs-pc-local" class="hotspot hs-pc-local" type="button" title="主力机电脑 · 点击查看详情" aria-label="主力机详情"></button>
+        <button id="hs-pc-remote" class="hotspot hs-pc-remote" type="button" title="副机电脑 · 点击查看详情" aria-label="副机详情"></button>
+        <button id="hs-lantern" class="hotspot hs-lantern" type="button" title="复古提灯 · 点击开关台灯" aria-label="开关提灯"></button>
+
+        <!-- Desk Wooden Retro Digital Clock -->
+        <button id="desk-clock" class="desk-clock" type="button" title="点击查看日期与复古电子钟">
+          <span id="desk-clock-hms" class="desk-clock-hms">--:--:--</span>
         </button>
-        <span class="conn">
-          <i id="conn-dot" class="dot"></i>
-          <span id="conn-text">连接中</span>
-        </span>
-        <button id="fs-btn" class="fs-btn" type="button" aria-label="切换全屏">全屏</button>
+
+        <!-- Living Calico Cat -->
+        <button id="loft-cat" class="loft-cat" type="button" title="点击逗猫">
+          <span class="cat-fx" aria-hidden="true"></span>
+          <img src="/assets/props/cat-sleep.webp" alt="三花猫" draggable="false" />
+        </button>
       </div>
-    </header>
 
-    <main class="main">
-      <!-- Left: Dual IP Ring-Gauge Hardware Dock -->
-      <section class="left-col" aria-label="双机硬件监控">
-        <article class="pc pc-a" id="pc-local">
-          <div class="pc-head">
-            <div class="ip-wrap">
-              <strong id="local-short" class="ip-short">.--</strong>
-              <span id="local-full" class="ip-full">--</span>
-            </div>
-            <button id="local-desk-btn" class="desk-ico" type="button" title="显示桌面" aria-label="显示桌面">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>
-            </button>
-          </div>
+      <!-- L5b: Desk tabletop & laptops foreground occlusion (z=62) -->
+      <img class="layer-img layer-desk-front" src="/assets/scene/desk-front.webp" alt="" draggable="false" />
 
-          <div id="local-body" class="pc-body">
-            <div class="pc-token">
-              <span class="tok-label"><i class="tok-dot" aria-hidden="true"></i>今日消耗 Token</span>
-              <strong id="local-tok-today" class="tok-val">--</strong>
-            </div>
-            <div class="rings">
-              <div class="ring-item">
-                <svg class="ring-svg" viewBox="0 0 56 56" aria-hidden="true">
-                  <circle cx="28" cy="28" r="22" class="ring-bg"></circle>
-                  <circle id="local-cpu-arc" cx="28" cy="28" r="22" class="ring-arc arc-cpu" stroke-dasharray="138.23" stroke-dashoffset="138.23" transform="rotate(-90 28 28)"></circle>
-                  <text id="local-cpu-val" x="28" y="32" text-anchor="middle" class="ring-txt txt-cpu">--%</text>
-                </svg>
-                <div class="ring-meta">
-                  <b>CPU</b>
-                  <strong id="local-cpu-freq">-- GHz</strong>
-                  <span id="local-cpu-cores">--</span>
-                </div>
-              </div>
-              <div class="ring-item">
-                <svg class="ring-svg" viewBox="0 0 56 56" aria-hidden="true">
-                  <circle cx="28" cy="28" r="22" class="ring-bg"></circle>
-                  <circle id="local-ram-arc" cx="28" cy="28" r="22" class="ring-arc arc-ram" stroke-dasharray="138.23" stroke-dashoffset="138.23" transform="rotate(-90 28 28)"></circle>
-                  <text id="local-ram-val" x="28" y="32" text-anchor="middle" class="ring-txt txt-ram">--%</text>
-                </svg>
-                <div class="ring-meta">
-                  <b>RAM</b>
-                  <strong id="local-ram-used">-- G</strong>
-                  <span id="local-ram-total">/ --G</span>
-                </div>
-              </div>
-            </div>
-            <div class="pc-foot">
-              <span id="local-boot" class="boot">开机时间 --:--</span>
-              <span class="io">↓<b id="local-net-down">--</b> · W<b id="local-disk-write">--</b></span>
-            </div>
-          </div>
-          <div id="local-offline" class="pc-offline" hidden>等待连接…</div>
-        </article>
+      <!-- L5c: Beanbag soft front rim occlusion (z=68) -->
+      <img class="layer-img layer-beanbag-front" src="/assets/scene/beanbag-front.webp" alt="" draggable="false" />
 
-        <article class="pc pc-b" id="pc-remote">
-          <div class="pc-head">
-            <div class="ip-wrap">
-              <strong id="remote-short" class="ip-short">.85</strong>
-              <span id="remote-full" class="ip-full">192.168.1.85</span>
-            </div>
-            <button id="remote-desk-btn" class="desk-ico" type="button" title="显示桌面" aria-label="显示桌面">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>
-            </button>
-          </div>
+      <!-- L7: Foreground Depth Foliage & Vinyl Corner (z=78) -->
+      <img class="layer-img layer-foreground" src="/assets/scene/foreground-frame.webp" alt="" draggable="false" />
 
-          <div id="remote-body" class="pc-body" hidden>
-            <div class="pc-token">
-              <span class="tok-label"><i class="tok-dot" aria-hidden="true"></i>今日消耗 Token</span>
-              <strong id="remote-tok-today" class="tok-val">--</strong>
-            </div>
-            <div class="rings">
-              <div class="ring-item">
-                <svg class="ring-svg" viewBox="0 0 56 56" aria-hidden="true">
-                  <circle cx="28" cy="28" r="22" class="ring-bg"></circle>
-                  <circle id="remote-cpu-arc" cx="28" cy="28" r="22" class="ring-arc arc-cpu" stroke-dasharray="138.23" stroke-dashoffset="138.23" transform="rotate(-90 28 28)"></circle>
-                  <text id="remote-cpu-val" x="28" y="32" text-anchor="middle" class="ring-txt txt-cpu">--%</text>
-                </svg>
-                <div class="ring-meta">
-                  <b>CPU</b>
-                  <strong id="remote-cpu-freq">-- GHz</strong>
-                  <span id="remote-cpu-cores">--</span>
-                </div>
-              </div>
-              <div class="ring-item">
-                <svg class="ring-svg" viewBox="0 0 56 56" aria-hidden="true">
-                  <circle cx="28" cy="28" r="22" class="ring-bg"></circle>
-                  <circle id="remote-ram-arc" cx="28" cy="28" r="22" class="ring-arc arc-ram" stroke-dasharray="138.23" stroke-dashoffset="138.23" transform="rotate(-90 28 28)"></circle>
-                  <text id="remote-ram-val" x="28" y="32" text-anchor="middle" class="ring-txt txt-ram">--%</text>
-                </svg>
-                <div class="ring-meta">
-                  <b>RAM</b>
-                  <strong id="remote-ram-used">-- G</strong>
-                  <span id="remote-ram-total">/ --G</span>
-                </div>
-              </div>
-            </div>
-            <div class="pc-foot">
-              <span id="remote-boot" class="boot">开机时间 --:--</span>
-              <span class="io">↓<b id="remote-net-down">--</b> · W<b id="remote-disk-write">--</b></span>
-            </div>
-          </div>
-          <div id="remote-offline" class="pc-offline">
-            <span id="remote-off-msg">192.168.1.85 · 等待连接</span>
-          </div>
-        </article>
-      </section>
+      <!-- L8: Indoor Lighting, Sunbeams, Dust, Steam, Laptop Glow & Lantern Pool (z=82) -->
+      <canvas id="layer-lighting" class="layer-canvas layer-lighting" aria-hidden="true"></canvas>
 
-      <!-- Right: 3 Tall Anime Squad Cards with Multi-Frame Animated WebP -->
-      <section class="squad" id="ai-board" aria-label="AI 出击状态看板">
-        <article class="card st-idle" id="ai-0" data-node="local" data-app="antigravity">
-          <div class="speed-bg" aria-hidden="true"></div>
-          <div class="c-head">
-            <span class="c-ip" id="ai-0-ip">.--</span>
-            <span class="c-badge" id="ai-0-badge">待机中</span>
-          </div>
-          <div class="hero-art">
-            <img id="ai-0-img" src="/sprites/gemini-idle.webp" alt="Gemini 娘">
-            <span class="bubble" id="ai-0-bubble">zZ 摸鱼中</span>
-          </div>
-          <div class="c-foot">
-            <div class="c-title-row">
-              <strong class="c-name" id="ai-0-name">Antigravity</strong>
-              <span class="c-time" id="ai-0-timer">--</span>
-            </div>
-            <div class="c-sub" id="ai-0-detail">空闲待命 · 点击打开</div>
-            <div class="bar"><i id="ai-0-bar"></i></div>
-          </div>
-        </article>
+      <!-- L9: Wall Chalkboard + Lightweight Game-NPC Floating HUD -->
+      <aside class="chalkboard" aria-label="小屋黑板状态">
+        <div class="board-title">DESKTOP<br>HUB</div>
+        <div class="board-rule"></div>
+        <div id="board-date" class="board-date">--月--日 星期-</div>
+        <button id="board-weather-btn" class="board-weather" type="button" onclick="document.getElementById('hs-window').click()">
+          <span id="board-weather-mini">北京 · 晴朗</span>
+        </button>
+        <button id="board-audio-btn" class="board-btn" type="button" title="切换电脑声音转发到手机蓝牙耳机">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
+          <span id="board-audio-txt">蓝牙传声</span>
+        </button>
+        <div class="board-usb">
+          <i id="board-usb-dot" class="usb-dot"></i>
+          <span id="board-usb-txt">USB · 连接中</span>
+        </div>
+        <button id="board-settings-btn" class="board-gear" type="button" title="手账本设置（帧率/天气/昼夜/环境音）" aria-label="设置">⚙ 设置</button>
+      </aside>
 
-        <article class="card st-idle" id="ai-1" data-node="remote" data-app="antigravity">
-          <div class="speed-bg" aria-hidden="true"></div>
-          <div class="c-head">
-            <span class="c-ip" id="ai-1-ip">.85</span>
-            <span class="c-badge" id="ai-1-badge">待机中</span>
-          </div>
-          <div class="hero-art">
-            <img id="ai-1-img" src="/sprites/gemini-idle.webp" alt="Gemini 娘">
-            <span class="bubble" id="ai-1-bubble">zZ 摸鱼中</span>
-          </div>
-          <div class="c-foot">
-            <div class="c-title-row">
-              <strong class="c-name" id="ai-1-name">Antigravity</strong>
-              <span class="c-time" id="ai-1-timer">--</span>
-            </div>
-            <div class="c-sub" id="ai-1-detail">空闲待命 · 点击打开</div>
-            <div class="bar"><i id="ai-1-bar"></i></div>
-          </div>
-        </article>
+      <div id="layer-bubbles" class="layer-bubbles"></div>
+    </section>
 
-        <article class="card st-idle" id="ai-2" data-node="remote" data-app="codex">
-          <div class="speed-bg" aria-hidden="true"></div>
-          <div class="c-head">
-            <span class="c-ip" id="ai-2-ip">.85</span>
-            <span class="c-badge" id="ai-2-badge">待机中</span>
+    <!-- Bottom 20%: Unified Wooden Desk-Edge Dual-PC Bar (No Hz, Strict Grid Alignment, Auto Day/Night Walnut) -->
+    <footer id="pc-dock" class="pc-dock" data-tone="day" aria-label="双机实时监控">
+      <div id="row-local" class="pc-row" title="点击查看主力机详情">
+        <div class="col-dev">
+          <span class="dev-dot local" aria-hidden="true"></span>
+          <strong id="local-ip" class="v-ip">192.168.1.--</strong>
+        </div>
+        <div class="col-tok">
+          <span class="u-lbl">今日</span>
+          <strong id="local-tok" class="v-tok">--</strong>
+        </div>
+        <div class="col-meter">
+          <div class="meter-top">
+            <span class="u-lbl">CPU</span>
+            <strong id="local-cpu" class="v-num">--%</strong>
+            <span id="local-cpu-sub" class="u-sub">--GHz --T</span>
           </div>
-          <div class="hero-art">
-            <img id="ai-2-img" src="/sprites/gpt-idle.webp" alt="GPT 白龙娘">
-            <span class="bubble" id="ai-2-bubble">zZ 摸鱼中</span>
+          <div class="meter-rail"><i id="local-cpu-bar" class="meter-fill"></i></div>
+        </div>
+        <div class="col-meter">
+          <div class="meter-top">
+            <span class="u-lbl">RAM</span>
+            <strong id="local-ram" class="v-num">--%</strong>
+            <span id="local-ram-sub" class="u-sub">--/--G</span>
           </div>
-          <div class="c-foot">
-            <div class="c-title-row">
-              <strong class="c-name" id="ai-2-name">Codex</strong>
-              <span class="c-time" id="ai-2-timer">--</span>
-            </div>
-            <div class="c-sub" id="ai-2-detail">空闲待命 · 点击打开</div>
-            <div class="bar"><i id="ai-2-bar"></i></div>
-          </div>
-        </article>
-      </section>
-    </main>
+          <div class="meter-rail"><i id="local-ram-bar" class="meter-fill"></i></div>
+        </div>
+        <div class="col-boot">
+          <span class="u-lbl">开机</span>
+          <strong id="local-boot" class="v-plain">--:--</strong>
+        </div>
+        <div class="col-io">
+          <strong id="local-net" class="v-io">↓--</strong>
+          <strong id="local-disk" class="v-io">W--</strong>
+        </div>
+        <button id="local-desk-btn" class="m-desk-btn" type="button" title="主力机显示桌面 (Win+D)" aria-label="主力机显示桌面">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        </button>
+      </div>
 
-    <!-- Focus Clock Screensaver Overlay (tap top clock pill to toggle) -->
+      <div id="row-remote" class="pc-row" title="点击查看副机详情">
+        <div class="col-dev">
+          <span class="dev-dot remote" aria-hidden="true"></span>
+          <strong id="remote-ip" class="v-ip">192.168.1.85</strong>
+        </div>
+        <div class="col-tok">
+          <span class="u-lbl">今日</span>
+          <strong id="remote-tok" class="v-tok">--</strong>
+        </div>
+        <div class="col-meter">
+          <div class="meter-top">
+            <span class="u-lbl">CPU</span>
+            <strong id="remote-cpu" class="v-num">--%</strong>
+            <span id="remote-cpu-sub" class="u-sub">--GHz --T</span>
+          </div>
+          <div class="meter-rail"><i id="remote-cpu-bar" class="meter-fill"></i></div>
+        </div>
+        <div class="col-meter">
+          <div class="meter-top">
+            <span class="u-lbl">RAM</span>
+            <strong id="remote-ram" class="v-num">--%</strong>
+            <span id="remote-ram-sub" class="u-sub">--/--G</span>
+          </div>
+          <div class="meter-rail"><i id="remote-ram-bar" class="meter-fill"></i></div>
+        </div>
+        <div class="col-boot">
+          <span class="u-lbl">开机</span>
+          <strong id="remote-boot" class="v-plain">--:--</strong>
+        </div>
+        <div class="col-io">
+          <strong id="remote-net" class="v-io">↓--</strong>
+          <strong id="remote-disk" class="v-io">W--</strong>
+        </div>
+        <button id="remote-desk-btn" class="m-desk-btn" type="button" title="副机显示桌面 (Win+D)" aria-label="副机显示桌面">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Diegetic Modal 1: Window Weather Calendar -->
+    <div id="modal-weather" class="loft-modal" hidden>
+      <div class="modal-card modal-calendar">
+        <div class="cal-rail"><span></span><span></span></div>
+        <div class="modal-head">
+          <h3>窗边天气日历</h3>
+          <button type="button" class="modal-close" aria-label="关闭">✕</button>
+        </div>
+        <div id="weather-now-summary" class="weather-summary"></div>
+        <div id="weather-forecast-list" class="weather-forecast"></div>
+        <form id="weather-city-form" class="city-form">
+          <input id="weather-city-input" type="text" placeholder="输入城市名（如 北京、上海）" maxlength="32" />
+          <button type="submit" class="btn-warm">更新城市</button>
+        </form>
+        <div class="modal-section-label">天气场景预览（与当前昼夜自由叠加）</div>
+        <div id="weather-modal-pills" class="pill-group"></div>
+      </div>
+    </div>
+
+    <!-- Diegetic Modal 2: Laptop-Screen Device Detail -->
+    <div id="modal-device" class="loft-modal" hidden>
+      <div class="modal-card modal-laptop">
+        <div class="laptop-cam" aria-hidden="true"></div>
+        <div class="modal-head">
+          <h3 id="device-modal-title">设备监控详情</h3>
+          <button type="button" class="modal-close" aria-label="关闭">✕</button>
+        </div>
+        <div id="device-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Diegetic Modal 3: Sticky-Note AI Task Detail (tap NPC status text) -->
+    <div id="modal-task" class="loft-modal" hidden>
+      <div class="modal-card modal-sticky">
+        <div class="sticky-tape" aria-hidden="true"></div>
+        <div class="modal-head">
+          <h3 id="task-modal-title">工作便签</h3>
+          <button type="button" class="modal-close" aria-label="关闭">✕</button>
+        </div>
+        <div id="task-modal-body"></div>
+        <div class="dev-actions">
+          <button type="button" class="btn-warm" id="task-modal-jump">打开对应软件</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Diegetic Modal 4: Red Pushpin Error Alert -->
+    <div id="modal-error" class="loft-modal" hidden>
+      <div class="modal-card modal-pin">
+        <div class="red-pin" aria-hidden="true"></div>
+        <div class="modal-head">
+          <h3 id="error-modal-title">任务异常提醒</h3>
+          <button type="button" class="modal-close" aria-label="关闭">✕</button>
+        </div>
+        <p id="error-modal-text" class="err-msg"></p>
+        <div class="dev-actions">
+          <button type="button" class="btn-danger" id="error-modal-jump">切到对应软件处理</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Diegetic Modal 5: Sketchbook/Notebook Settings -->
+    <div id="modal-settings" class="loft-modal" hidden>
+      <div class="modal-card modal-notebook modal-wide">
+        <div class="nb-spiral" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="modal-head">
+          <h3>阁楼手账设置</h3>
+          <button type="button" class="modal-close" aria-label="关闭">✕</button>
+        </div>
+        <div class="set-grid">
+          <label class="set-row">
+            <span>动画帧率</span>
+            <select id="set-fps">
+              <option value="15">15 FPS（超省电）</option>
+              <option value="30">30 FPS（红米推荐）</option>
+              <option value="60">60 FPS（电脑流畅）</option>
+            </select>
+          </label>
+          <label class="set-row">
+            <span>特效质量</span>
+            <select id="set-quality">
+              <option value="low">极简省电</option>
+              <option value="standard">标准温馨</option>
+              <option value="high">高清完整</option>
+            </select>
+          </label>
+          <label class="set-row">
+            <span>实时天气联动</span>
+            <input id="set-weather-on" type="checkbox" />
+          </label>
+          <label class="set-row">
+            <span>轻柔环境白噪音</span>
+            <input id="set-sound-on" type="checkbox" />
+          </label>
+        </div>
+        <div class="modal-section-label">天气预览</div>
+        <div id="weather-preview-pills" class="pill-group"></div>
+        <div class="modal-section-label">昼夜时段预览</div>
+        <div id="time-preview-pills" class="pill-group"></div>
+        <div class="dev-actions">
+          <button type="button" id="set-fs-btn" class="btn-warm">切换全屏显示</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Diegetic Modal 6: Retro Digital Focus Clock -->
     <div id="zen-clock" class="zen-clock" hidden>
-      <strong id="zen-hm" class="zen-hm">--:--</strong>
-      <div id="zen-date" class="zen-date">--月--日 星期-</div>
-      <span class="zen-hint">轻触任意位置返回监控</span>
+      <div class="zen-bezel">
+        <div class="zen-digits">
+          <strong id="zen-hm" class="zen-hm">--:--</strong><span id="zen-sec" class="zen-sec">:00</span>
+        </div>
+        <div id="zen-date" class="zen-date">--月--日 星期-</div>
+      </div>
+      <span class="zen-hint">轻触任意位置返回阳光阁楼</span>
     </div>
 
     <div id="toast" class="toast" role="status" hidden></div>
   </div>
-  <script src="/app.js"></script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

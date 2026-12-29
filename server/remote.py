@@ -6,6 +6,9 @@ from pathlib import Path
 
 DEFAULT_CONFIG = {
     'localName': '',
+    'weather': {
+        'city': '北京',
+    },
     'remote': {
         'name': '',
         'host': '192.168.1.85',
@@ -24,6 +27,7 @@ OFFLINE_THRESHOLD = 3
 def load_config(root):
     cfg = {
         'localName': DEFAULT_CONFIG['localName'],
+        'weather': dict(DEFAULT_CONFIG['weather']),
         'remote': dict(DEFAULT_CONFIG['remote']),
     }
     path = Path(root) / 'office.json'
@@ -32,11 +36,36 @@ def load_config(root):
             raw = json.loads(path.read_text(encoding='utf-8-sig'))
             if isinstance(raw.get('localName'), str) and raw['localName'].strip():
                 cfg['localName'] = raw['localName'].strip()
+            if isinstance(raw.get('weather'), dict):
+                city = raw['weather'].get('city')
+                if isinstance(city, str) and city.strip():
+                    cfg['weather']['city'] = city.strip()
             if isinstance(raw.get('remote'), dict):
                 cfg['remote'].update(raw['remote'])
         except Exception:
             pass
     return cfg
+
+
+def save_weather_city(root, city):
+    """Persist weather city into office.json without clobbering existing keys."""
+    clean = str(city or '北京').strip() or '北京'
+    path = Path(root) / 'office.json'
+    raw = {}
+    if path.is_file():
+        try:
+            loaded = json.loads(path.read_text(encoding='utf-8-sig'))
+            if isinstance(loaded, dict):
+                raw = loaded
+        except Exception:
+            raw = {}
+    w = raw.get('weather')
+    if not isinstance(w, dict):
+        w = {}
+    w['city'] = clean
+    raw['weather'] = w
+    path.write_text(json.dumps(raw, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    return clean
 
 
 def remote_url(remote_cfg):

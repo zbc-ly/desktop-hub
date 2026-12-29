@@ -14,7 +14,28 @@ NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 DONE_HOLD_SECONDS = 60.0
 AGY_ACTIVE_WINDOW = 240.0
 CODEX_ACTIVE_WINDOW = 300.0
-TAIL_BYTES = 262144  # 256 KB so large tool outputs never push turn_started out
+TAIL_BYTES = 262144  # 256 KB default tail
+TAIL_MAX_BYTES = 2097152  # 2 MB fallback when a single JSONL line exceeds 256 KB
+
+_THINK_KEYWORDS = ('思考', '规划', '推理', '分析', '读取', '检索', '查找', '搜索', '接收')
+_EXEC_KEYWORDS = ('执行', '命令', '编辑', '写入', '修改', '调度', '推进', '输出', '工具')
+
+
+def classify_activity(status, detail='', duration=0, step=0):
+    """Derive a concrete UI activity strictly from real status/detail/duration/step."""
+    st = str(status or 'idle').lower()
+    if st in ('offline', 'idle', 'done', 'error', 'waiting'):
+        return st
+    if st != 'running':
+        return 'idle'
+    if int(duration or 0) >= 45 or int(step or 0) >= 6:
+        return 'sprinting'
+    text = str(detail or '')
+    if any(k in text for k in _EXEC_KEYWORDS):
+        return 'executing'
+    if any(k in text for k in _THINK_KEYWORDS):
+        return 'thinking'
+    return 'executing'
 
 _boot_cache_day = None
 _boot_cache_val = None
@@ -119,12 +140,17 @@ def today_earliest_boot():
 def _read_tail_lines(path, max_bytes=TAIL_BYTES):
     try:
         size = path.stat().st_size
-        with path.open('rb') as f:
-            if size > max_bytes:
-                f.seek(size - max_bytes)
-                f.readline()
-            raw = f.read().decode('utf-8', errors='replace')
-        return [ln for ln in raw.splitlines() if ln.strip()]
+        window = max_bytes
+        while True:
+            with path.open('rb') as f:
+                if size > window:
+                    f.seek(size - window)
+                    f.readline()
+                raw = f.read().decode('utf-8', errors='replace')
+            lines = [ln for ln in raw.splitlines() if ln.strip()]
+            if lines or size <= window or window >= TAIL_MAX_BYTES:
+                return lines
+            window = min(TAIL_MAX_BYTES, window * 4)
     except OSError:
         return []
 
@@ -190,7 +216,12 @@ def _inspect_antigravity_file(path, mtime, now):
             turn_start_ts = int(_parse_iso_ts(ev.get('created_at')) or mtime)
             break
 
-    in_flight = (
+    waiting_user = (
+        step_type in ('ASK_QUESTION', 'REQUEST_FEEDBACK', 'WAIT_USER')
+        and step_status not in ('DONE', 'COMPLETED', 'CANCELED', 'CANCELLED', 'ERROR')
+        and age < AGY_ACTIVE_WINDOW
+    )
+    in_flight = waiting_user or (
         (step_status not in ('DONE', 'COMPLETED', 'CANCELED', 'CANCELLED', 'ERROR', '') and age < AGY_ACTIVE_WINDOW)
         or (step_type in ('USER_INPUT', 'GENERIC', 'RUN_COMMAND', 'VIEW_FILE', 'READ_FILE', 'EDIT_FILE', 'WRITE_FILE') and age < AGY_ACTIVE_WINDOW)
         or (step_type == 'PLANNER_RESPONSE' and bool(last.get('tool_calls')) and age < AGY_ACTIVE_WINDOW)
@@ -203,6 +234,7 @@ def _inspect_antigravity_file(path, mtime, now):
         'age': round(age, 1),
         'mtime': mtime,
         'in_flight': in_flight,
+        'waiting_user': waiting_user,
         'step_type': step_type,
         'turn_steps': max(1, turn_steps),
         'turn_start_ts': turn_start_ts,
@@ -248,17 +280,32 @@ def _probe_antigravity_logs(home, proc_names, prev_state, now):
     if running_list:
         cur = running_list[0]
         started_at = prev_state.get('startedAt') or cur['turn_start_ts'] or int(cur['mtime'])
+        dur = max(0, int(now - started_at))
+        if cur.get('waiting_user'):
+            return {
+                'status': 'waiting',
+                'activity': 'waiting',
+                'detail': '等待用户确认 · 点击处理',
+                'step': cur['turn_steps'],
+                'progress': min(95, 20 + cur['turn_steps'] * 10),
+                'startedAt': int(started_at),
+                'finishedAt': prev_state.get('finishedAt', 0),
+                'duration': dur,
+                'source': 'log',
+            }
         label = _STEP_LABELS.get(cur['step_type'], '处理任务')
         extra = f' ({len(running_list)} 会话)' if len(running_list) > 1 else ''
         pct = min(94, 15 + cur['turn_steps'] * 12)
+        detail = f"{label} · 第 {cur['turn_steps']} 步{extra}"
         return {
             'status': 'running',
-            'detail': f"{label} · 第 {cur['turn_steps']} 步{extra}",
+            'activity': classify_activity('running', detail, dur, cur['turn_steps']),
+            'detail': detail,
             'step': cur['turn_steps'],
             'progress': pct,
             'startedAt': int(started_at),
             'finishedAt': prev_state.get('finishedAt', 0),
-            'duration': max(0, int(now - started_at)),
+            'duration': dur,
             'source': 'log',
         }
 
@@ -555,6 +602,22 @@ class AiTracker:
                     'source': 'hook',
                     'updatedAt': now,
                 }
+            elif ev in ('waiting', 'wait_user', 'ask_user', 'AskQuestion', 'RequestFeedback'):
+                started_at = prev.get('startedAt') or int(now)
+                next_step = int(step) if step is not None else max(1, int(prev.get('step', 1)))
+                pct = int(progress) if progress is not None else max(20, int(prev.get('progress', 50)))
+                state = {
+                    'status': 'waiting',
+                    'activity': 'waiting',
+                    'detail': detail or '等待用户确认',
+                    'step': next_step,
+                    'progress': max(5, min(98, pct)),
+                    'startedAt': int(started_at),
+                    'finishedAt': prev_state.get('finishedAt', 0) if False else prev.get('finishedAt', 0),
+                    'duration': max(0, int(now - started_at)),
+                    'source': 'hook',
+                    'updatedAt': now,
+                }
             elif ev in ('Stop', 'done', 'complete', 'agent-turn-complete', 'error'):
                 is_err = ev == 'error' or bool(error)
                 started_at = prev.get('startedAt') or int(now)
@@ -595,7 +658,7 @@ class AiTracker:
         with self._lock:
             self._acked_until[app_id] = int(now) + 2
             cur = self._hook_states.get(app_id)
-            if cur and cur.get('status') in ('done', 'error'):
+            if cur and cur.get('status') in ('done', 'error', 'waiting'):
                 cur['status'] = 'idle'
                 cur['detail'] = '空闲待命'
                 cur['progress'] = 0
@@ -646,7 +709,7 @@ class AiTracker:
                 if hook:
                     age = now - hook.get('updatedAt', 0)
                     st = hook.get('status')
-                    if st == 'running' and age < 300:
+                    if st in ('running', 'waiting') and age < 300:
                         state = dict(hook)
                         state['duration'] = max(0, int(now - (state.get('startedAt') or now)))
                     elif st in ('done', 'error') and age <= DONE_HOLD_SECONDS:
@@ -680,6 +743,12 @@ class AiTracker:
 
                 state['id'] = app_id
                 state['name'] = 'Antigravity' if app_id == 'antigravity' else 'Codex (GPT)'
+                state['activity'] = classify_activity(
+                    state.get('status'),
+                    state.get('detail'),
+                    state.get('duration'),
+                    state.get('step'),
+                )
                 state.pop('updatedAt', None)
                 self._last_states[app_id] = state
                 result[app_id] = state

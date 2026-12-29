@@ -1,5 +1,8 @@
 {
   "localName": "",
+  "weather": {
+    "city": "北京"
+  },
   "remote": {
     "name": "",
     "host": "192.168.1.85",

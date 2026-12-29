@@ -1,0 +1,639 @@
+/* Desktop Hub · Living Sunlit Loft Anime Studio (Lightweight NPC HUD + Aligned Wood Bar) */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #221914;
+  color: #3f2d1e;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  user-select: none;
+}
+
+.loft-app {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ==================== TOP & MID 80%: 9-LAYER LOFT STAGE ==================== */
+.loft-stage {
+  position: relative;
+  flex: 1 1 80%;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: #87c4f0;
+}
+
+.layer-canvas,
+.layer-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.layer-outdoor { z-index: 10; }
+.layer-room { z-index: 20; object-fit: fill; }
+
+/* Do NOT isolate stacking context so seated chars (z=55) sit behind desk-front (z=62),
+   beanbag chars (z=65) sit behind beanbag-front (z=68), and walkers (z=70..77) sit in front! */
+.layer-entities {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.layer-entities > * { pointer-events: auto; }
+
+.layer-desk-front { z-index: 62; object-fit: fill; }
+.layer-beanbag-front { z-index: 68; object-fit: fill; }
+.layer-foreground { z-index: 78; object-fit: fill; }
+.layer-lighting { z-index: 82; }
+
+.layer-bubbles {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+
+/* Warm proximity highlight when dragging a character near interactive furniture */
+.furniture-glow {
+  position: absolute;
+  z-index: 79;
+  border-radius: 16px;
+  background: radial-gradient(ellipse at center, rgba(255, 224, 146, 0.36), rgba(255, 206, 118, 0.08));
+  border: 2px dashed rgba(255, 238, 184, 0.85);
+  pointer-events: none;
+  transition: left 0.14s ease, top 0.14s ease, width 0.14s ease, height 0.14s ease;
+}
+.furniture-glow::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 50%;
+  top: -18px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  color: #fffaf0;
+  text-shadow: 0 1px 4px rgba(45, 26, 10, 0.85);
+  white-space: nowrap;
+}
+.furniture-glow[hidden] { display: none; }
+
+/* ==================== INTERACTIVE HOTSPOTS ==================== */
+.hotspot {
+  position: absolute;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background-color 0.18s ease;
+}
+.hotspot:hover { background: rgba(255, 248, 224, 0.12); }
+
+.hs-window { left: 36%; top: 5%; width: 47%; height: 43%; z-index: 42; }
+.hs-pc-local { left: 41%; top: 53%; width: 8.5%; height: 11%; z-index: 66; }
+.hs-pc-remote { left: 52.5%; top: 53%; width: 8.5%; height: 11%; z-index: 66; }
+.hs-lantern { left: 88.8%; top: 61%; width: 5.2%; height: 15%; z-index: 76; }
+.hs-lantern.is-lit::after {
+  content: '';
+  position: absolute;
+  inset: 22% 24% 26% 24%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 130, 0.72), rgba(255, 178, 70, 0));
+  pointer-events: none;
+  animation: lanternGlow 3.2s ease-in-out infinite;
+}
+
+@keyframes lanternGlow {
+  0%, 100% { opacity: 0.82; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+/* ==================== DESK RETRO DIGITAL CLOCK ==================== */
+.desk-clock {
+  position: absolute;
+  left: 61.5%;
+  top: 56.2%;
+  z-index: 69;
+  padding: clamp(3px, 0.6vh, 6px) clamp(7px, 0.78vw, 11px);
+  background: linear-gradient(180deg, #4b3423, #312014);
+  border: 2px solid #866040;
+  border-radius: 7px;
+  box-shadow: 0 3px 8px rgba(38, 22, 10, 0.36);
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+.desk-clock:active { transform: scale(0.96); }
+.desk-clock-hms {
+  display: block;
+  font-family: "SF Mono", "Cascadia Mono", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(11px, 1.5vw, 19px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff3d6;
+  line-height: 1.05;
+}
+
+/* ==================== WALL CHALKBOARD (FAR RIGHT) ==================== */
+.chalkboard {
+  position: absolute;
+  right: 1.0%;
+  top: 26.8%;
+  width: 11.4%;
+  height: 33.8%;
+  z-index: 86;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 2px clamp(3px, 0.35vw, 5px);
+  color: #f4eee0;
+  text-align: center;
+  pointer-events: auto;
+}
+.board-title {
+  font-size: clamp(8.5px, 0.92vw, 13.5px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.08em;
+  color: #fffaf0;
+}
+.board-rule { width: 76%; height: 1px; background: rgba(244, 238, 224, 0.28); }
+.board-date { font-size: clamp(8px, 0.78vw, 11px); color: #e8e0cf; white-space: nowrap; }
+.board-weather {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 250, 238, 0.24);
+  border-radius: 99px;
+  color: #f8efd8;
+  font-size: clamp(7.5px, 0.72vw, 10px);
+  padding: 1px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 92%;
+  padding: clamp(2px, 0.32vh, 4px) 5px;
+  border-radius: 6px;
+  border: 1px solid rgba(244, 238, 224, 0.36);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f6efe0;
+  font-size: clamp(8px, 0.76vw, 10.5px);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.board-btn.is-on { background: rgba(94, 184, 126, 0.32); border-color: #8ee0a8; color: #e6ffef; }
+.board-btn.is-ready { border-color: rgba(164, 228, 188, 0.6); }
+.board-btn.is-connecting { background: rgba(242, 188, 86, 0.28); border-color: #f7cf7c; }
+.board-usb { display: inline-flex; align-items: center; gap: 4px; font-size: clamp(7.5px, 0.7vw, 10px); color: #dfd7c7; white-space: nowrap; }
+.usb-dot { width: 6px; height: 6px; border-radius: 50%; background: #e8c36e; flex-shrink: 0; }
+.usb-dot.online { background: #74dd96; }
+.usb-dot.offline { background: #f27b6b; }
+.board-gear { background: transparent; border: none; color: rgba(244, 238, 224, 0.82); font-size: clamp(7.5px, 0.72vw, 10.5px); cursor: pointer; padding: 1px 4px; }
+
+/* ==================== LIVING CALICO CAT ==================== */
+.loft-cat {
+  position: absolute;
+  transform: translate(-50%, -82%);
+  width: clamp(46px, 6.0vw, 92px);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+.loft-cat img {
+  width: 100%;
+  height: auto;
+  display: block;
+  animation: catBreathe 3.4s ease-in-out infinite;
+}
+.loft-cat[data-state="walk"] img { animation: catTrot 0.55s ease-in-out infinite; }
+.cat-fx {
+  position: absolute;
+  left: 50%;
+  bottom: 92%;
+  transform: translateX(-50%) translateY(4px);
+  font-size: clamp(9.5px, 0.92vw, 12.5px);
+  font-weight: 700;
+  color: #fffaf0;
+  text-shadow: 0 1px 4px rgba(42, 24, 10, 0.85);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.cat-fx.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+@keyframes catBreathe { 0%,100%{transform:scaleY(1)} 50%{transform:scaleY(1.028)} }
+@keyframes catTrot { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-2.5px)} }
+
+/* ==================== AI CHARACTERS (GPU-COMPOSITED, TRUE FRAME MOTION) ==================== */
+.loft-char {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(90px, 11.8vw, 178px);
+  cursor: grab;
+  touch-action: none;
+  will-change: transform;
+  transition: opacity 0.3s ease;
+}
+.loft-char.is-pressing .char-body {
+  transform: translateY(-3px) scale(1.03, 0.98) !important;
+  transition: transform 0.12s ease-out;
+}
+.loft-char.is-picked { cursor: grabbing; }
+.loft-char.is-offline { opacity: 0.45; }
+
+.char-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 3%;
+  width: 54%;
+  height: 11%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(40, 24, 12, 0.34), rgba(40, 24, 12, 0));
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.char-body {
+  position: relative;
+  width: 100%;
+  transform-origin: 50% 18%;
+  will-change: transform;
+}
+
+.char-sprite {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Subtle secondary breathing & micro-motion ONLY on stationary poses (never fake-sliding walks!) */
+.loft-char[data-pose="sit"] .char-body,
+.loft-char[data-pose="think"] .char-body {
+  animation: charBreathe 3.4s ease-in-out infinite;
+}
+.loft-char[data-pose="type"] .char-body {
+  animation: charType 0.48s ease-in-out infinite;
+}
+.loft-char[data-pose="sleep"] .char-body {
+  animation: charSleep 4.2s ease-in-out infinite;
+}
+.loft-char[data-pose="done"] .char-body {
+  animation: charHop 0.72s ease-in-out infinite;
+}
+.loft-char[data-pose="error"] .char-body {
+  animation: charShake 0.45s ease-in-out infinite;
+}
+@keyframes charBreathe { 0%,100%{transform:scaleY(1)} 50%{transform:scaleY(1.016)} }
+@keyframes charType    { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-1.8px)} }
+@keyframes charSleep   { 0%,100%{transform:scale(1)} 50%{transform:scale(1.02, 0.985)} }
+@keyframes charHop     { 0%,100%{transform:translateY(0)} 45%{transform:translateY(-7px)} }
+@keyframes charShake   { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-2px)} 75%{transform:translateX(2px)} }
+
+/* Lightweight floating emote icon right above head (Zzz / ♪ / 🐟 / 💡 / ! / ✦) */
+.char-fx {
+  position: absolute;
+  left: 50%;
+  top: -6%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: 0;
+  font-size: clamp(11px, 1.1vw, 15px);
+  font-weight: 800;
+  white-space: nowrap;
+  z-index: 6;
+  text-shadow: 0 1px 4px rgba(34, 20, 8, 0.72), 0 0 2px rgba(255, 250, 238, 0.85);
+}
+.char-fx.show { opacity: 1; animation: fxFloat 2.1s ease-in-out infinite; }
+.char-fx.fx-sleep { color: #f6efe0; font-style: italic; font-size: clamp(10px, 1vw, 13.5px); }
+.char-fx.fx-think { color: #fff8df; letter-spacing: 0.08em; }
+.char-fx.fx-sprint { color: #ffcf52; }
+.char-fx.fx-done { color: #ffe270; }
+.char-fx.fx-cute { color: #ff8ea4; }
+.char-fx.fx-life { color: #fffaf0; }
+.char-fx.fx-wait {
+  width: 20px; height: 20px; line-height: 20px; text-align: center;
+  border-radius: 50%; background: #f2be2e; color: #3a2200;
+  border: 1.5px solid #fff8e2; text-shadow: none;
+}
+.char-fx.fx-error {
+  width: 20px; height: 20px; line-height: 20px; text-align: center;
+  border-radius: 50%; background: #dc4338; color: #fff;
+  border: 1.5px solid #fff0ee; text-shadow: none;
+}
+@keyframes fxFloat { 0%,100%{transform:translateX(-50%) translateY(0)} 50%{transform:translateX(-50%) translateY(-4px)} }
+
+/* ==================== LIGHTWEIGHT GAME-NPC FLOATING HUD (NO HEAVY CARDS!) ==================== */
+.npc-hud {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 2px 6px;
+  border-radius: 9px;
+  text-align: center;
+  color: #fffdf7;
+  will-change: transform, opacity;
+  transition: opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.npc-hud.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.npc-hud.is-moving .npc-work {
+  display: none !important;
+}
+.npc-hud.is-moving {
+  opacity: 0.72;
+}
+
+/* Idle: pure crisp outlined game-NPC floating nameplate, legible even over bright noon clouds! */
+.npc-hud.state-idle,
+.npc-hud.state-done {
+  background: transparent;
+  text-shadow:
+    0 1px 2px rgba(26, 16, 8, 0.96),
+    0 0 6px rgba(26, 16, 8, 0.78),
+    0 0 1px rgba(26, 16, 8, 0.98);
+}
+
+/* Working / Waiting / Error: subtle dark-warm translucent scrim (NO blur, NO heavy border) */
+.npc-hud.state-work {
+  background: rgba(34, 24, 16, 0.58);
+  padding: 4px 9px 5px;
+  min-width: clamp(118px, 14.5vw, 198px);
+  max-width: clamp(164px, 19.5vw, 245px);
+  box-shadow: 0 2px 8px rgba(20, 12, 6, 0.24);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+.npc-hud[data-status="waiting"] { background: rgba(74, 52, 14, 0.72); }
+.npc-hud[data-status="error"]   { background: rgba(88, 24, 20, 0.74); }
+
+.npc-line1 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: clamp(9.5px, 1.0vw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.npc-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 250, 238, 0.55);
+  flex-shrink: 0;
+}
+.npc-hud[data-status="running"] .npc-dot { background: #7be08a; }
+.npc-hud[data-status="waiting"] .npc-dot { background: #f8ca46; }
+.npc-hud[data-status="done"] .npc-dot    { background: #ffe270; }
+.npc-hud[data-status="error"] .npc-dot   { background: #ff7066; }
+.npc-hud[data-status="offline"] .npc-dot { background: #9c948b; }
+
+.npc-ip {
+  opacity: 0.85;
+  font-family: "SF Mono", Consolas, monospace;
+  font-weight: 700;
+}
+.npc-timer {
+  font-family: "SF Mono", Consolas, monospace;
+  font-size: clamp(8.5px, 0.86vw, 11.5px);
+  color: #ffe3a3;
+  font-weight: 700;
+}
+.npc-hud.state-idle .npc-timer { color: rgba(255, 248, 232, 0.78); font-weight: 600; }
+
+.npc-work { margin-top: 2px; }
+.npc-work[hidden] { display: none; }
+.npc-detail {
+  font-size: clamp(8.5px, 0.84vw, 11px);
+  color: rgba(255, 248, 236, 0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.npc-pbar {
+  margin-top: 3px;
+  height: 3px;
+  border-radius: 99px;
+  background: rgba(255, 250, 238, 0.22);
+  overflow: hidden;
+}
+.npc-pfill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: #87e088;
+  transition: width 0.35s ease;
+}
+.npc-hud[data-status="waiting"] .npc-pfill { background: #f5c644; }
+.npc-hud[data-status="error"] .npc-pfill   { background: #f0655b; }
+
+/* ==================== BOTTOM 20%: UNIFIED WOOD-EDGE MONITOR BAR (AUTO DAY/NIGHT) ==================== */
+.pc-dock {
+  --dock-bg-top: #f9f1df;
+  --dock-bg-bot: #efe2c6;
+  --dock-border: #cfa97c;
+  --dock-sep: rgba(138, 106, 72, 0.24);
+  --dock-fg: #3b2a1c;
+  --dock-muted: #7a634c;
+  --dock-ip: #8f4329;
+  --dock-tok: #9e4326;
+  --dock-bar-bg: rgba(112, 84, 54, 0.16);
+  --dock-bar-ok: #5e8450;
+  --dock-bar-warn: #c77b1a;
+  --dock-bar-high: #c83e32;
+  --dock-btn-bg: rgba(255, 250, 240, 0.7);
+  --dock-btn-bd: rgba(154, 120, 82, 0.45);
+
+  flex: 0 0 20%;
+  min-height: 68px;
+  max-height: 144px;
+  background: linear-gradient(180deg, var(--dock-bg-top) 0%, var(--dock-bg-bot) 100%);
+  border-top: 2px solid var(--dock-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 2px clamp(10px, 1.6vw, 24px);
+  z-index: 92;
+  transition: background 0.8s ease, border-color 0.8s ease, color 0.8s ease;
+}
+
+/* Dusk honey oak */
+.pc-dock[data-tone="dusk"] {
+  --dock-bg-top: #ecd7b6;
+  --dock-bg-bot: #dfc39a;
+  --dock-border: #b88755;
+  --dock-fg: #3a2414;
+  --dock-muted: #6f4e34;
+}
+
+/* Night & Late Night deep warm walnut (zero blinding white strip!) */
+.pc-dock[data-tone="night"],
+.pc-dock[data-tone="late"] {
+  --dock-bg-top: #2a2019;
+  --dock-bg-bot: #1f1712;
+  --dock-border: #4f3a29;
+  --dock-sep: rgba(214, 184, 146, 0.14);
+  --dock-fg: #ece0cc;
+  --dock-muted: #a49078;
+  --dock-ip: #ebb179;
+  --dock-tok: #f0b774;
+  --dock-bar-bg: rgba(255, 236, 208, 0.12);
+  --dock-bar-ok: #78b37c;
+  --dock-bar-warn: #e3a244;
+  --dock-bar-high: #e86b60;
+  --dock-btn-bg: rgba(255, 236, 208, 0.08);
+  --dock-btn-bd: rgba(214, 184, 146, 0.28);
+}
+.pc-dock[data-tone="late"] {
+  --dock-bg-top: #211914;
+  --dock-bg-bot: #17110d;
+  --dock-border: #3d2c20;
+}
+
+/* Strictly vertically aligned 7-column grid for both PCs */
+.pc-row {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.55fr 0.95fr 1.85fr 1.9fr 0.9fr 1.35fr auto;
+  align-items: center;
+  gap: clamp(6px, 1.0vw, 16px);
+  padding: 2px 4px;
+  color: var(--dock-fg);
+  cursor: pointer;
+  border-radius: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background-color 0.15s ease;
+}
+.pc-row:first-child { border-bottom: 1px solid var(--dock-sep); border-radius: 5px 5px 0 0; }
+.pc-row:hover { background: rgba(168, 128, 84, 0.10); }
+.pc-row.is-offline { opacity: 0.56; }
+
+.col-dev { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dev-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.dev-dot.local  { background: #8c6be8; }
+.dev-dot.remote { background: #58a88e; }
+.pc-row.is-offline .dev-dot { background: #8c847c; }
+
+.v-ip {
+  font-family: "SF Mono", Consolas, monospace;
+  font-size: clamp(11px, 1.22vw, 16px);
+  font-weight: 800;
+  color: var(--dock-ip);
+  letter-spacing: -0.01em;
+}
+
+.col-tok { display: flex; align-items: baseline; gap: 4px; }
+.v-tok {
+  font-family: "SF Mono", Consolas, monospace;
+  font-size: clamp(11.5px, 1.28vw, 17px);
+  font-weight: 800;
+  color: var(--dock-tok);
+}
+.v-tok.is-zero { color: var(--dock-muted); font-weight: 600; }
+
+.col-meter { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; }
+.meter-top { display: flex; align-items: baseline; gap: 5px; }
+.u-lbl { font-size: clamp(9px, 0.88vw, 11.5px); color: var(--dock-muted); font-weight: 600; }
+.v-num {
+  font-family: "SF Mono", Consolas, monospace;
+  font-size: clamp(11.5px, 1.25vw, 16.5px);
+  font-weight: 800;
+  color: var(--dock-fg);
+}
+.v-num[data-level="warn"] { color: var(--dock-bar-warn); }
+.v-num[data-level="high"] { color: var(--dock-bar-high); }
+
+.u-sub {
+  font-family: "SF Mono", Consolas, monospace;
+  font-size: clamp(8.5px, 0.85vw, 11.5px);
+  color: var(--dock-muted);
+  font-weight: 500;
+}
+
+/* Hairline horizontal usage bar */
+.meter-rail {
+  width: 100%;
+  height: 2.5px;
+  border-radius: 99px;
+  background: var(--dock-bar-bg);
+  overflow: hidden;
+}
+.meter-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: var(--dock-bar-ok);
+  transition: width 0.45s ease;
+}
+.meter-fill[data-level="warn"] { background: var(--dock-bar-warn); }
+.meter-fill[data-level="high"] { background: var(--dock-bar-high); }
+
+.col-boot { display: flex; align-items: baseline; gap: 4px; }
+.v-plain {
+  font-family: "SF Mono", Consolas, monospace;
+  font-size: clamp(10.5px, 1.1vw, 14.5px);
+  font-weight: 700;
+  color: var(--dock-fg);
+}
+
+.col-io {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: clamp(6px, 0.7vw, 12px);
+}
+.v-io {
+  font-family: "SF Mono", Consolas, monospace;
+  font-size: clamp(9.5px, 1.0vw, 13.5px);
+  font-weight: 700;
+  color: var(--dock-muted);
+}
+
+.m-desk-btn {
+  width: clamp(22px, 2.2vw, 28px);
+  height: clamp(22px, 2.2vw, 28px);
+  border-radius: 6px;
+  border: 1px solid var(--dock-btn-bd);
+  background: var(--dock-btn-bg);
+  color: var(--dock-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+.m-desk-btn:active { transform: scale(0.92); }

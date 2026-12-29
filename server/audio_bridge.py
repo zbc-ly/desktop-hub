@@ -8,10 +8,13 @@ USB adb reverse -> Bluetooth A2DP headphones).
 from __future__ import annotations
 
 import array
+import ctypes
 import logging
 import queue
 import threading
 import time
+import uuid
+from ctypes import POINTER, Structure, WINFUNCTYPE, byref, c_int, c_long, c_ubyte, c_uint32, c_ulong, c_ushort, c_void_p
 from typing import Iterator
 
 log = logging.getLogger('desktop_hub.audio')
@@ -20,6 +23,83 @@ try:
     import pyaudiowpatch as pyaudio
 except Exception:  # pragma: no cover - optional on non-Windows/test envs
     pyaudio = None
+
+
+class _GUID(Structure):
+    _fields_ = [
+        ('Data1', c_uint32),
+        ('Data2', c_ushort),
+        ('Data3', c_ushort),
+        ('Data4', c_ubyte * 8),
+    ]
+
+    @classmethod
+    def from_str(cls, s: str) -> '_GUID':
+        return cls.from_buffer_copy(uuid.UUID(s).bytes_le)
+
+
+_CLSID_MM_DEVICE_ENUMERATOR = _GUID.from_str('BCDE0395-E52F-467C-8E3D-C4579291692E')
+_IID_IMM_DEVICE_ENUMERATOR = _GUID.from_str('A95664D2-9614-4F35-A746-DE8DB63617E6')
+_IID_IAUDIO_ENDPOINT_VOLUME = _GUID.from_str('5CDF2C82-841E-4546-9722-0CF74078229A')
+
+
+def _com_call(ptr: c_void_p, vtable_idx: int, restype, argtypes, *args):
+    vtable = ctypes.cast(ptr, POINTER(POINTER(c_void_p)))[0]
+    fn = WINFUNCTYPE(restype, c_void_p, *argtypes)(vtable[vtable_idx])
+    return fn(ptr, *args)
+
+
+def query_system_muted() -> bool:
+    """Return True if the Windows default playback endpoint is muted (🔇)."""
+    if not hasattr(ctypes, 'windll'):
+        return False
+    ole32 = ctypes.windll.ole32
+    co_inited = ole32.CoInitializeEx(None, 0) in (0, 1)  # S_OK or S_FALSE
+    enum_ptr = c_void_p()
+    dev_ptr = c_void_p()
+    vol_ptr = c_void_p()
+    try:
+        hr = ole32.CoCreateInstance(
+            byref(_CLSID_MM_DEVICE_ENUMERATOR),
+            None,
+            23,
+            byref(_IID_IMM_DEVICE_ENUMERATOR),
+            byref(enum_ptr),
+        )
+        if hr != 0 or not enum_ptr.value:
+            return False
+        hr = _com_call(enum_ptr, 4, c_long, [c_int, c_int, POINTER(c_void_p)], 0, 0, byref(dev_ptr))
+        if hr != 0 or not dev_ptr.value:
+            return False
+        hr = _com_call(
+            dev_ptr,
+            3,
+            c_long,
+            [POINTER(_GUID), c_uint32, c_void_p, POINTER(c_void_p)],
+            byref(_IID_IAUDIO_ENDPOINT_VOLUME),
+            23,
+            None,
+            byref(vol_ptr),
+        )
+        if hr != 0 or not vol_ptr.value:
+            return False
+        muted = c_int(0)
+        hr = _com_call(vol_ptr, 15, c_long, [POINTER(c_int)], byref(muted))
+        return hr == 0 and bool(muted.value)
+    except Exception:
+        return False
+    finally:
+        for p in (vol_ptr, dev_ptr, enum_ptr):
+            if p and p.value:
+                try:
+                    _com_call(p, 2, c_ulong, [])
+                except Exception:
+                    pass
+        if co_inited:
+            try:
+                ole32.CoUninitialize()
+            except Exception:
+                pass
 
 
 def _to_stereo_int16(raw: bytes, src_channels: int) -> bytes:
@@ -56,6 +136,15 @@ class AudioBridge:
         self._device_name = ''
         self._error = ''
         self._started_at = 0.0
+        self._muted = False
+        self._muted_checked_at = 0.0
+
+    def is_muted(self, force: bool = False) -> bool:
+        now = time.monotonic()
+        if force or now - self._muted_checked_at >= 0.25:
+            self._muted = query_system_muted()
+            self._muted_checked_at = now
+        return self._muted
 
     def is_supported(self) -> bool:
         return pyaudio is not None
@@ -85,10 +174,12 @@ class AudioBridge:
                     pass
 
     def status(self) -> dict:
+        muted = self.is_muted(force=True)
         with self._lock:
             return {
                 'supported': self.is_supported(),
                 'streaming': self._stream is not None,
+                'muted': muted,
                 'clients': len(self._clients),
                 'device': self._device_name,
                 'rate': self._rate,
@@ -97,6 +188,8 @@ class AudioBridge:
             }
 
     def _on_audio(self, in_data, frame_count, time_info, status_flags):
+        if self.is_muted():
+            return (None, pyaudio.paContinue)
         pcm = _to_stereo_int16(in_data, self._src_channels) if self._src_channels != self._channels else in_data
         with self._lock:
             clients = list(self._clients)

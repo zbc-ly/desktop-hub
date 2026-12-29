@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import adb_guard, audio_bridge, launcher, machine, remote
+from . import adb_guard, ai_tracker, audio_bridge, launcher, machine, remote, weather
 
 DEFAULT_PORT = 8789
 ALLOWED_HOSTS = {'127.0.0.1', 'localhost'}
@@ -21,6 +21,7 @@ log = logging.getLogger('desktop_hub.server')
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 guard = adb_guard.AdbGuard(port=DEFAULT_PORT, root=machine.ROOT)
 config = remote.load_config(machine.ROOT)
+weather.service.set_city(config.get('weather', {}).get('city', weather.DEFAULT_CITY))
 
 _sample_lock = asyncio.Lock()
 _snapshot = {}
@@ -40,6 +41,10 @@ class AiEventBody(BaseModel):
 class AiAckBody(BaseModel):
     node: str = Field(default='local', max_length=16)
     app: str = Field(default='antigravity', max_length=32)
+
+
+class WeatherConfigBody(BaseModel):
+    city: str = Field(default='北京', max_length=48)
 
 
 class NoCacheStaticFiles(StaticFiles):
@@ -99,6 +104,9 @@ def _build_ai_cards(local_data, remote_data):
     local_ag['nodeLabel'] = local_short
     local_ag['ip'] = local_ip
     local_ag['name'] = 'Antigravity'
+    local_ag['activity'] = local_ag.get('activity') or ai_tracker.classify_activity(
+        local_ag.get('status'), local_ag.get('detail'), local_ag.get('duration'), local_ag.get('step')
+    )
 
     cards = [local_ag]
     for app_id, title in (('antigravity', 'Antigravity'), ('codex', 'Codex')):
@@ -122,6 +130,9 @@ def _build_ai_cards(local_data, remote_data):
         item['nodeLabel'] = remote_short
         item['ip'] = remote_ip
         item['name'] = title
+        item['activity'] = item.get('activity') or ai_tracker.classify_activity(
+            item.get('status'), item.get('detail'), item.get('duration'), item.get('step')
+        )
         cards.append(item)
     return cards
 
@@ -243,6 +254,24 @@ async def adb_open(request: Request):
         raise HTTPException(403, 'Invalid origin')
     state = await asyncio.to_thread(guard.reconnect, True)
     return {'ok': state.get('status') == 'connected', 'adb': state}
+
+
+@app.get('/api/weather')
+async def get_weather(request: Request, force: bool = False):
+    if not check_origin(request, require_origin=False):
+        raise HTTPException(403, 'Forbidden host')
+    return await asyncio.to_thread(weather.service.get_weather, force)
+
+
+@app.post('/api/weather/config')
+async def set_weather_config(request: Request, body: WeatherConfigBody):
+    if not check_origin(request, require_origin=True):
+        raise HTTPException(403, 'Invalid origin')
+    city = remote.save_weather_city(machine.ROOT, body.city)
+    config.setdefault('weather', {})['city'] = city
+    weather.service.set_city(city)
+    data = await asyncio.to_thread(weather.service.get_weather, True)
+    return {'ok': True, 'city': city, 'weather': data}
 
 
 @app.get('/api/audio/status')
@@ -378,6 +407,7 @@ app.mount('/', NoCacheStaticFiles(directory=WEB_DIR, html=True), name='web')
 def configure_guard(port=DEFAULT_PORT, auto_open=True):
     global guard, config
     config = remote.load_config(machine.ROOT)
+    weather.service.set_city(config.get('weather', {}).get('city', weather.DEFAULT_CITY))
     guard = adb_guard.AdbGuard(port=port, root=machine.ROOT, auto_open=auto_open)
     return guard
 

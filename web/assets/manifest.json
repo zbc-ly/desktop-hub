@@ -1,0 +1,111 @@
+{
+  "room": {
+    "id": "sunlit-loft",
+    "name": "阳光阁楼工作室",
+    "logicalWidth": 1600,
+    "logicalHeight": 640,
+    "assets": {
+      "roomShell": "/assets/scene/loft-room-shell.webp",
+      "windowMask": "/assets/scene/window-mask.webp",
+      "deskFront": "/assets/scene/desk-front.webp",
+      "beanbagFront": "/assets/scene/beanbag-front.webp",
+      "foreground": "/assets/scene/foreground-frame.webp"
+    },
+    "cat": {
+      "homeX": 0.485,
+      "homeY": 0.815,
+      "sprites": {
+        "sleep": "/assets/props/cat-sleep.webp",
+        "sit": "/assets/props/cat-sit.webp",
+        "stretch": "/assets/props/cat-stretch.webp",
+        "walk": "/assets/props/cat-walk.webp"
+      }
+    }
+  },
+  "characters": [
+    {
+      "id": "local:antigravity",
+      "slotIndex": 0,
+      "node": "local",
+      "app": "antigravity",
+      "displayName": "Antigravity",
+      "workZone": "deskLocal",
+      "homeZone": "rugLeft",
+      "sprintTrack": { "x1": 0.16, "x2": 0.36, "y": 0.835 },
+      "sprites": {
+        "sit": "/assets/chars/gemini-main/sit.webp",
+        "think": "/assets/chars/gemini-main/think.webp",
+        "type": "/assets/chars/gemini-main/type.webp",
+        "sprint": "/assets/chars/gemini-main/sprint.webp",
+        "done": "/assets/chars/gemini-main/done.webp",
+        "wave": "/assets/chars/gemini-main/wave.webp",
+        "error": "/assets/chars/gemini-main/error.webp",
+        "sleep": "/assets/chars/gemini-main/sleep.webp",
+        "walk1": "/assets/chars/gemini-main/walk1.webp",
+        "walk2": "/assets/chars/gemini-main/walk2.webp",
+        "walk3": "/assets/chars/gemini-main/walk3.webp",
+        "walk4": "/assets/chars/gemini-main/walk4.webp",
+        "run1": "/assets/chars/gemini-main/run1.webp",
+        "run2": "/assets/chars/gemini-main/run2.webp",
+        "pickup": "/assets/chars/gemini-main/pickup.webp",
+        "land": "/assets/chars/gemini-main/land.webp"
+      }
+    },
+    {
+      "id": "remote:antigravity",
+      "slotIndex": 1,
+      "node": "remote",
+      "app": "antigravity",
+      "displayName": "Antigravity",
+      "workZone": "deskRemote",
+      "homeZone": "deskRemote",
+      "sprintTrack": { "x1": 0.41, "x2": 0.59, "y": 0.84 },
+      "sprites": {
+        "sit": "/assets/chars/gemini-sub/sit.webp",
+        "think": "/assets/chars/gemini-sub/think.webp",
+        "type": "/assets/chars/gemini-sub/type.webp",
+        "sprint": "/assets/chars/gemini-sub/sprint.webp",
+        "done": "/assets/chars/gemini-sub/done.webp",
+        "wave": "/assets/chars/gemini-sub/wave.webp",
+        "error": "/assets/chars/gemini-sub/error.webp",
+        "sleep": "/assets/chars/gemini-sub/sleep.webp",
+        "walk1": "/assets/chars/gemini-sub/walk1.webp",
+        "walk2": "/assets/chars/gemini-sub/walk2.webp",
+        "walk3": "/assets/chars/gemini-sub/walk3.webp",
+        "walk4": "/assets/chars/gemini-sub/walk4.webp",
+        "run1": "/assets/chars/gemini-sub/run1.webp",
+        "run2": "/assets/chars/gemini-sub/run2.webp",
+        "pickup": "/assets/chars/gemini-sub/pickup.webp",
+        "land": "/assets/chars/gemini-sub/land.webp"
+      }
+    },
+    {
+      "id": "remote:codex",
+      "slotIndex": 2,
+      "node": "remote",
+      "app": "codex",
+      "displayName": "Codex",
+      "workZone": "deskCodex",
+      "homeZone": "beanbag",
+      "sprintTrack": { "x1": 0.54, "x2": 0.72, "y": 0.84 },
+      "sprites": {
+        "sit": "/assets/chars/codex/sit.webp",
+        "think": "/assets/chars/codex/think.webp",
+        "type": "/assets/chars/codex/type.webp",
+        "sprint": "/assets/chars/codex/sprint.webp",
+        "done": "/assets/chars/codex/done.webp",
+        "wave": "/assets/chars/codex/wave.webp",
+        "error": "/assets/chars/codex/error.webp",
+        "sleep": "/assets/chars/codex/sleep.webp",
+        "walk1": "/assets/chars/codex/walk1.webp",
+        "walk2": "/assets/chars/codex/walk2.webp",
+        "walk3": "/assets/chars/codex/walk3.webp",
+        "walk4": "/assets/chars/codex/walk4.webp",
+        "run1": "/assets/chars/codex/run1.webp",
+        "run2": "/assets/chars/codex/run2.webp",
+        "pickup": "/assets/chars/codex/pickup.webp",
+        "land": "/assets/chars/codex/land.webp"
+      }
+    }
+  ]
+}

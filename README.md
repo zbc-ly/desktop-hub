@@ -1,93 +1,144 @@
 <div align="center">
 
-<img src="docs/images/hero-banner.png" alt="Desktop Hub · Office USB Edition" width="100%" />
+<img src="docs/images/loft-day.png" alt="Desktop Hub · 阳光阁楼二次元 AI 桌面小屋" width="100%" />
 
-# Desktop Hub · 工位双机与 AI 出击中控台
+# Desktop Hub · 阳光阁楼二次元 AI 桌面小屋
 
-**旧手机变身公司工位生产力副屏 —— 单线 USB 闭环 · 双机资源监控 · AI 实时状态看板 · CC-Switch Token 雷达 · 无蓝牙电脑 USB 蓝牙耳机音频桥**
+**旧手机变身真实生活着的 AI 桌宠小屋 —— 9 层手绘阁楼场景 · 24h 昼夜连续光影 · 8 种窗外实况天气 · 逐帧行走/触屏拖拽 · 双机监控 · 无蓝牙电脑 USB 蓝牙耳机音频桥**
 
-[![Branch](https://img.shields.io/badge/branch-office--usb-38e8ff?style=flat-square&logo=git&logoColor=white)](https://github.com/zbc-ly/desktop-hub/tree/office-usb)
-[![Python](https://img.shields.io/badge/Python-3.12+-4afa99?style=flat-square&logo=python&logoColor=0b121b)](https://www.python.org/)
+[![Branch](https://img.shields.io/badge/branch-office--usb-c96b3b?style=flat-square&logo=git&logoColor=white)](https://github.com/zbc-ly/desktop-hub/tree/office-usb)
+[![Python](https://img.shields.io/badge/Python-3.12+-5e8450?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-127.0.0.1%20Local--Only-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Android APK](https://img.shields.io/badge/Android%20Shell-15%20KB%20Native%20AudioTrack-a4c639?style=flat-square&logo=android&logoColor=white)](#4-红米-9a-旧手机端部署与原生沉浸全屏-apk)
-[![Windows Tray](https://img.shields.io/badge/Windows-Silent%20Tray%20%2B%20Autostart-58b8ff?style=flat-square&logo=windows&logoColor=white)](#快速上手)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-14%2F14%20Passing-467837?style=flat-square)](#🧪-运行测试)
 
-[核心特性](#-核心特性) • [界面与实机展示](#-界面与实机展示) • [USB 蓝牙耳机音频桥](#-usb-蓝牙耳机音频桥为什么这么做--怎么实现的) • [系统架构](#-系统架构) • [快速上手](#-快速上手) • [接口与目录](#-接口与项目结构)
+**实拍场景切换：** [☀️ 白天晴朗](#preview-day) | [❄️ 雪夜胡桃木](#preview-night) | [🎬 移动与拖拽动图](#preview-motion) | [🌧 窗边天气日历](#preview-weather) | [📓 阁楼手账设置](#preview-settings) | [🚨 异常提醒](#preview-error)
+
+[核心特性](#-核心特性) · [9 层渲染与角色系统](#-9-层分层渲染与桌宠角色系统) · [USB 蓝牙耳机音频桥](#-usb-蓝牙耳机音频桥为什么这么做--怎么实现的) · [系统架构](#-系统架构) · [快速上手](#-快速上手) · [接口与目录](#-接口与项目结构)
 
 </div>
 
 ---
 
-## 🎯 为什么单独做 `office-usb` 分支？
+## 🖼️ 实机效果画廊（点击上方目录或下方标题展开 / 折叠切换）
 
-家里用平板可以随意走局域网 Wi-Fi 播音效，但**公司工位环境**有完全不同的痛点：内网隔离、防火墙弹窗、需要绝对静音、同时操作主力机 + 副机双终端跑 AI 编程任务。`office-usb` 专为**闲置旧手机（红米 9A，6.53 寸 20:9 横屏）+ USB 有线直连**量身打造：
+> 以下全部为 **红米 9A（1600×720，20:9 横屏）** 物理真机运行实拍与实录，无任何后期 PS。
 
-| 对比维度 | 家里方案（`main` 分支 · 小米平板 6 Pro） | 公司方案（`office-usb` 分支 · 红米 9A 有线版） |
+<a id="preview-day"></a>
+<details open>
+<summary><b>☀️ 白天晴朗 · 轻量 NPC 名牌 + 严格对齐浅木监控栏（点击收起 / 展开）</b></summary>
+<br />
+<p align="center">
+  <img src="docs/images/loft-day.png" alt="白天晴朗实拍" width="98%" />
+</p>
+<p align="center"><sub>清晨至午后明亮自然光、斜射窗格光斑、桌下三花猫打盹、轻量游戏 NPC 悬浮名牌、底部 20% 浅枫木对齐双机监控栏（已去除刷新率冗余信息）</sub></p>
+</details>
+
+<a id="preview-night"></a>
+<details>
+<summary><b>❄️ 雪夜模式 · 深胡桃木底栏 + 提灯暖光 + 窗外飘雪与月光（点击展开）</b></summary>
+<br />
+<p align="center">
+  <img src="docs/images/loft-night-snow.png" alt="雪夜胡桃木实拍" width="98%" />
+</p>
+<p align="center"><sub>雪花严格限制在透明窗洞后方（绝不穿透室内）；夜晚提灯自动点亮暖光晕，底部监控栏同步切换为深胡桃木暖棕配色，关灯不刺眼</sub></p>
+</details>
+
+<a id="preview-motion"></a>
+<details open>
+<summary><b>🎬 角色真实逐帧移动 & 300ms 触屏拾取拖拽实录（点击收起 / 展开）</b></summary>
+<br />
+<p align="center">
+  <img src="docs/images/loft-walk-drag.gif" alt="角色行走与触屏拖拽实录 GIF" width="96%" />
+</p>
+<p align="center"><sub>真实 1600×720 触屏实录：逐帧步频奔跑 → 长按拾起 Codex 双脚离地悬空惯性摆动 → 靠近家具亮起暖色虚线高亮 → 松手重力下落屈膝缓冲 → 三花猫自主走近互动 → 主力机角色绕桌通道跑回工位办公</sub></p>
+</details>
+
+<a id="preview-weather"></a>
+<details>
+<summary><b>🌧 窗边天气日历 · 实时北京天气 + 3 日预报 + 8 种天气预览（点击展开）</b></summary>
+<br />
+<p align="center">
+  <img src="docs/images/loft-weather-calendar.png" alt="窗边天气日历弹窗" width="96%" />
+</p>
+<p align="center"><sub>轻触落地窗或黑板天气胶囊即可打开窗边天气日历：支持中文城市切换（默认北京）与 8 种天气自由叠加任意昼夜时段</sub></p>
+</details>
+
+<a id="preview-settings"></a>
+<details>
+<summary><b>📓 阁楼手账设置 · 帧率档位 / 特效质量 / 昼夜与天气预览 / 环境音（点击展开）</b></summary>
+<br />
+<p align="center">
+  <img src="docs/images/loft-notebook-settings.png" alt="阁楼手账设置弹窗" width="96%" />
+</p>
+<p align="center"><sub>内置 15 / 30 / 60 FPS 分档与特效质量开关，默认红米 30 FPS 低功耗长期常亮挂机</sub></p>
+</details>
+
+<a id="preview-error"></a>
+<details>
+<summary><b>🚨 任务异常提醒 · 抱头晕眼动画 + 红色感叹号 + 图钉提醒纸（点击展开）</b></summary>
+<br />
+<p align="center">
+  <img src="docs/images/loft-error-state.png" alt="任务异常状态实拍" width="96%" />
+</p>
+<p align="center"><sub>真实捕捉任务中断或异常状态：角色立刻切换抱头晕眼动画并冒出红色感叹号，点击查看报错详情并一键切到对应软件排查</sub></p>
+</details>
+
+---
+
+## 🎯 为什么做 `office-usb` 阳光阁楼版？
+
+公司工位往往有**内网隔离、不能外放声音、双机（主力机 + 副机）协同跑 AI 编程、以及台式机没有蓝牙**四大痛点。`office-usb` 把闲置旧手机（红米 9A，20:9 横屏）通过单根 USB 数据线变成一间**真实生活着的二次元 AI 桌面小屋**：
+
+| 维度 | 传统监控仪表盘 | 阳光阁楼 AI 桌面小屋（当前版本） |
 | :--- | :--- | :--- |
-| **连接通道** | 局域网 Wi-Fi（绑定 `0.0.0.0`） | **USB + `adb reverse`**（后端仅监听 `127.0.0.1:8789`） |
-| **内网与合规** | 需开放防火墙入站规则 | **零内网端口暴露**、不走公司 Wi-Fi、无防火墙弹窗 |
-| **提醒策略** | 四扬声器音效 + 动效 | **完全静音**：完成时轻震动（`navigator.vibrate`）+ 屏幕边框高亮 |
-| **双机与 AI 协同** | 单机监控 | **双机聚合**（`.245` + `.85`）+ **3 路 AI 实时状态卡** + **一键切窗/显示桌面** |
-| **Token 统计** | — | 各自直连本机 **CC-Switch SQLite**（只读 10 分钟缓存），实时高亮今日 `M` 消耗 |
-| **无蓝牙电脑音频** | — | **USB 蓝牙耳机音频桥**：借手机蓝牙听电脑声音（48kHz 无损 PCM → A2DP AAC，戴上即连、入盒即停） |
-| **供电与作息** | 随拿随用 | USB 2.0 慢充，**电脑开机/唤醒自动亮屏进全屏，关机/休眠自动熄屏** |
+| **日常观感** | 大面积深色卡片、割裂冰冷 | **80% 日系手绘治愈动态阁楼 + 20% 一体化木质桌沿底栏** |
+| **环境沉浸** | 静态固定背景 | **24 小时连续昼夜渐变 + 8 种窗外实时天气**（雨夜/雪夜/黄昏小雨自由组合） |
+| **AI 角色表现** | 静态卡片贴图 | **3 位独立角色 × 16 套逐帧动作**：起身→转身→逐帧走/跑→缓冲落座、绕桌避障、前后景真实遮挡 |
+| **交互体验** | 只能机械点按钮 | **桌宠级 300ms 触屏拎起拖拽**（悬空摆动、家具暖光高亮、落点自动互动）+ 点击状态文字弹工作便签 |
+| **夜间护眼** | 固定亮/暗色 | 提灯自动亮起暖光晕，**底栏自动切换深胡桃木色**，深夜柔和不刺眼 |
+| **无蓝牙电脑音频** | — | **USB 蓝牙耳机音频桥**：借红米蓝牙听电脑原声（48kHz PCM → A2DP AAC + Windows 静音键实时同步） |
 
 ---
 
 ## ✨ 核心特性
 
-- **🔌 单线 USB 断线自愈闭环**：内置 `AdbGuard` 守护线程（3s 轮询），接口碰松重插后自动重建 `adb reverse tcp:8789 tcp:8789` 并拉起全屏界面；手机端访问 `127.0.0.1` 天然具备安全上下文。
-- **🖥️ 左栏 35% · 双机硬件圆环 + Token 雷达**：
-  - 主机（`.245`）与副机（`.85`）以 IP 尾段直接命名，双 SVG 环形表盘实时展示 **CPU（主频/线程）** 与 **RAM（已用/总量）**，高负载自动黄/红告警。
-  - 顶部嵌入式 **今日消耗 Token（`M`）** 高亮条，各机独立只读查询 `~/.cc-switch/cc-switch.db`（按 `input_token_semantics` 精准归一化、每 10 分钟低频刷新、零值变动自动感知）。
-  - 底部展示 Windows 事件日志解析的**今日最早开机时间**、实时网速/磁盘写入，右上角配有一键 **显示桌面（`Win+D`）** 快捷触控按钮。
-- **⚡ 右栏 65% · 三路二次元 AI 出击看板**：
-  - 实时追踪 **`.245 Antigravity`**、**`.85 Antigravity`**、**`.85 Codex (GPT)`** 运行态（待机 / 奔跑中 / 已完成 / 异常 / 离线），融合 Hook 事件 + 256 KB 尾部多会话日志解析，精准识别 Codex 桌面版长思考与完成事件。
-  - 内置 **Gemini 娘** 与 **GPT 白龙娘** 六套透明背景多帧 **Animated WebP** 循环动效，针对红米 9A（Helio G25 / Chromium 97 WebView）零毛玻璃极致优化，全天冰凉不掉帧。
-  - **点卡直达软件**：轻触任意 AI 卡片，自动将对应电脑上的 Antigravity / Codex 窗口从最小化或右下角系统托盘直接恢复并置顶（支持 MSIX `OpenAI.Codex_*`），若未启动则静默拉起。
-- **🎧 电脑不支持蓝牙？借手机蓝牙连蓝牙耳机（戴上即连、入盒即停）**：
-  - **核心原因：办公台式机本身不支持蓝牙，无法直连蓝牙耳机。** 既然桌面上红米 9A 已经常连 USB，直接把手机当成零成本「USB 蓝牙声卡桥」（实测 `beyerdynamic VERIO 200` 自动协商 `AAC` 立体声，清澈零电流声）。
-  - 电脑端通过 **Windows WASAPI Loopback** 免驱抓声，经现有 USB 隧道传输 **48 kHz / 16-bit 无损 PCM（1536 kbps）**，红米 9A 原生 `AudioTrack` 播放；**蓝牙耳机一连上自动开启传声、放回耳机盒自动停播**（绝不在办公室意外外放）。
-- **🕒 专注时钟屏保**：轻触顶部居中时间胶囊，一键切换极简黑底大字号专注时钟；轻触屏幕任意位置秒回监控。
+- **🏡 真实 9 层分层阁楼场景**：
+  - 窗外天空/日月星辰/流星/城市灯火/树影与 **8 种天气粒子（晴、阴、小雨、暴雨、雷雨闪电、下雪积雪、大雾、大风）** 严格渲染在透明窗洞后方，物理杜绝雨雪穿透室内。
+  - 天气数据由主力机后端 [server/weather.py](server/weather.py) 通过免 Key 的 Open-Meteo 代理缓存（20 分钟 TTL，默认 **北京**），红米 9A 仅靠 USB 无 Wi-Fi 也能实时同步。
+- **🐱 3 位辨识度鲜明的 AI 角色 + 桌下三花猫**：
+  - **`.245 Antigravity`**：白卫衣猫爪紫发猫耳娘；
+  - **`.85 Antigravity`**：薄荷针织衫 + 金星发卡紫发猫耳娘；
+  - **`.85 Codex`**：银发金桂冠白衣精灵娘；
+  - 各自拥有独立的双层状态机：真实业务态（思考 / 执行 / 冲刺 / 等待确认 / 完成 / 异常 / 离线）绝对优先，空闲时错峰自主生活（看窗听雨赏雪、浇水、翻书、逗猫、窝懒人沙发、深夜犯困睡觉）。
+  - 同步升级 [server/ai_tracker.py](server/ai_tracker.py)：支持 `waiting` 真实确认信号、精准动作分类，并修复单行 >256 KB 超大 JSONL 日志尾部截断问题。
+- **🏷️ 轻量游戏 NPC 悬浮信息 + 场景化弹窗**：
+  - 去掉厚重漫画框与彩色胶囊堆砌，空闲仅显示细描边名牌与偶发 `Zzz / ♪ / 🐟 / ☕` 图标；工作态显示半透精简条与 3px 进度线；移动/拖拽时自动隐去或精简。
+  - 6 类弹窗全部融入阁楼世界观：**窗边天气日历**、**阁楼手账设置**、**笔记本屏幕设备详情**、**胶带工作便签**、**红色图钉异常提醒**、**复古电子专注钟**。
+- **📊 底部 20% 昼夜自适应木质双机监控栏**：
+  - 严格 7 列对齐展示两台电脑的 `设备 IP`、`今日 Token (M)`、`CPU % + 主频/线程 + 极细使用率条`、`RAM % + 已用/总量 + 极细使用率条`、`今日最早开机时间`、`下行网速 / 磁盘写速` 与一键 **`显示桌面 (Win+D)`**。
+- **🎧 无蓝牙电脑 USB 蓝牙耳机音频桥（含 Windows 任务栏静音联动）**：
+  - 主力机无蓝牙也能用蓝牙耳机（实测 `beyerdynamic VERIO 200` A2DP AAC 立体声零电流声）：戴上即连、入盒即停、多点静音 2.5s 自动释放 A2DP、3 阶段 `4 B/s` 深空闲保活、以及 Windows 任务栏点击 `🔇 静音` 瞬间停推音频。
 - **🔋 开关机全自动电源联动 & 无黑窗托盘**：
-  - 主力机 [tray.py](tray.py) 监听 Win32 `WM_QUERYENDSESSION` / `WM_ENDSESSION` / `WM_POWERBROADCAST`：开机/唤醒自动亮屏打开，关机/休眠/退出托盘立即熄屏。
-  - 副机 [agent.py](agent.py) 打包为 **无 CMD 黑窗的系统托盘单文件 `hub-agent.exe`**，主副机托盘右键菜单均内置 **「☑ 开机自启动」** 一键开关与「立即刷新 Token 统计」。
+  - 主力机 [tray.py](tray.py) 监听 Win32 电源事件（开机自动亮屏打开、关机/休眠自动熄屏）；副机 [agent.py](agent.py) 支持打包为无 CMD 黑窗托盘 `hub-agent.exe`，均内置「☑ 开机自启动」。
 
 ---
 
-## 🖼️ 界面与实机展示
+## 🧩 9 层分层渲染与桌宠角色系统
 
-### 1. 全状态主看板（奔跑中 · 待机中 · 已完成）
+```text
+L1 天空远景层 (Canvas 15FPS) ──► 24h 连续插值天空、日月轨道、星辰闪烁、流星
+L2 天气粒子层 (Canvas 15FPS) ──► 晴云/斜雨/玻璃水滴/飘雪积雪/雾气/雷电（严格窗外）
+L3 窗外远景层 (Canvas 15FPS) ──► 远处城市窗灯 + 随风摇摆树冠剪影
+L4 室内建筑层 (Alpha WebP)   ──► 透明镂空木质阁楼底图（窗洞真透明）
+L5 家具遮挡层 (独立分层)      ──► 书架/绿植/提灯/电子钟/三花猫 + 桌面遮挡 + 沙发前缘遮挡
+L6 角色动画层 (GPU 30FPS)    ──► 3 位角色 × 16 套动作图集 + 绕桌寻路 + 300ms 触屏拖拽物理
+L7 前景装饰层 (Alpha WebP)   ──► 前景黑胶角与绿植景深
+L8 环境光影层 (Canvas 10FPS) ──► 随时间旋转的斜射光斑、尘埃、杯子热气、屏幕微光、提灯暖晕
+L9 轻量化 UI 层 (HTML/CSS)   ──► 游戏 NPC 悬浮名牌、墙面黑板控件、底部昼夜胡桃木双机栏
+```
 
-> 左侧 35% 紧凑展示双机今日消耗 Token（`M`）、CPU / RAM 环形表盘、今日开机时间与一键显示桌面；右侧 65% 三张竖卡同时呈现 **奔跑冲刺**、**摸鱼待机** 与 **完成庆祝** 状态。
-
-<div align="center">
-  <img src="docs/images/ui-showcase-states.png" alt="全状态主看板" width="96%" />
-</div>
-
-### 2. 红米 9A 物理机实拍截图（`adb screencap` 原图）
-
-> 真实运行在 **红米 9A（800×360 逻辑横屏）** 原生沉浸全屏壳中的实时画面：顶部已自动点亮绿色 **`🎧 蓝牙传声`**（连接 `beyerdynamic VERIO 200`），双机实时监控与今日 Token 同步呈现。
-
-<div align="center">
-  <img src="docs/images/live-redmi9a.png" alt="红米 9A 实机运行截图" width="96%" />
-</div>
-
-### 3. 二次元 AI 角色多帧 Animated WebP 状态库
-
-> 每位角色均包含 **待机 / 奔跑 / 完成** 三态循环透明动效（非静态贴图），任务从 `running → done` 切换时自动切换庆祝动画并触发桌面轻震动。
-
-<div align="center">
-  <img src="docs/images/mascot-sprites.png" alt="AI 角色多帧状态库" width="96%" />
-</div>
-
-### 4. 专注时钟屏保模式
-
-> 轻触顶部时钟胶囊进入极简纯黑专注时钟，午休或深度编码免打扰；轻触任意区域瞬间返回双机监控。
-
-<div align="center">
-  <img src="docs/images/zen-clock-mode.png" alt="专注时钟模式" width="76%" />
-</div>
+- **红米 9A 低功耗优化**：零重型游戏引擎、零 `backdrop-filter` 模糊、全部角色位移与拖拽走 GPU `translate3d`（零每帧 DOM 回流），角色 30 FPS / 天气 15 FPS / 光影 10 FPS 独立分频，全部 58 个视觉素材合计仅 **1.13 MB**。
 
 ---
 
@@ -99,12 +150,7 @@
   <img src="docs/images/audio-bridge-architecture.png" alt="USB 蓝牙耳机音频桥架构与工程决策" width="100%" />
 </div>
 
-### 为什么这么做？
-- **根本原因：电脑不支持蓝牙**：公司台式机主板本身没有蓝牙模块，想在工位戴蓝牙耳机听歌、看视频、听微信语音或开会根本连不上；而一直用 USB 线插在电脑上的红米 9A 天生自带蓝牙，刚好把手机的蓝牙能力「借」给电脑。
-- **零成本复用现有 USB 隧道**：不需要另买蓝牙适配器，也不用装带广告或走 Wi-Fi 易被内网隔离拦住的第三方音频转发软件——直接复用现有的 `adb reverse tcp:8789` 隧道，立刻多出一条 **1536 kbps 无损 USB 音频通道**。
-- **和监控屏融为一体**：戴上耳机自动传声、放回耳机盒自动断开防外放，不需要额外开软件、不需要手动点连接。
-
-### 它是怎么实现的？（四段式全链路）
+### 四段式全链路实现
 
 ```mermaid
 sequenceDiagram
@@ -119,32 +165,19 @@ sequenceDiagram
     Srv->>Win: 按需开启 WASAPI Loopback (10ms 回调, 48kHz/16-bit/立体声)
     Srv-->>Apk: 响应头 X-Audio-Rate/Channels + 严格 4 字节对齐无损 PCM 流
     loop 持续低延迟播放
-        Win->>Srv: 实时系统音频帧 (活跃期 100ms 宽限不插静音)
-        Srv->>Apk: 1536 kbps 原始 PCM (零编解码压缩)
+        Win->>Srv: 实时系统音频帧（检测 Windows 静音键，静音立即停推）
+        Srv->>Apk: 1536 kbps 原始 PCM（空闲 2.8s 后降为 4 B/s 深省电保活）
         Apk->>Apk: carry 余字节 4 字节对齐 → 140ms 平滑 AudioTrack
         Apk->>BT: Android USAGE_MEDIA → A2DP AAC 立体声输出
     end
     BT-->>Apk: 耳机入盒断开蓝牙
-    Apk->>Srv: 自动断开 HTTP 流 (防止手机外放社死)
-    Srv->>Win: 无订阅客户端 → 立即释放 WASAPI (回到 0% CPU)
+    Apk->>Srv: 自动断开 HTTP 流（防止手机外放）
+    Srv->>Win: 无订阅客户端 → 立即释放 WASAPI（回到 0% CPU）
 ```
 
-### 实测踩坑与关键工程优化
-1. **为什么直接传原始 PCM 而不做 Opus/MP3 压缩？**
-   - USB 2.0 理论带宽 480 Mbps，`48 kHz / 16-bit / 立体声` 未压缩 PCM 仅占 **192 KB/s（1.5 Mbps）**，连 USB 带宽的 1% 都不到；
-   - 省去两端编解码既换来 **电脑 → 手机 100% 无损原声**，也避免红米 9A 弱算力 Helio G25 解码发烫。
-2. **为什么必须放进原生 [Hub.java](android/Hub.java) `AudioTrack`，而不是网页 WebAudio？**
-   - 网页播放受浏览器手势激活限制、容易因 JS GC 爆音，且无法感知系统蓝牙设备插拔；
-   - 原生 `AudioTrack` 跑在 `THREAD_PRIORITY_URGENT_AUDIO` 独立线程，结合 `AudioManager.AudioDeviceCallback` 与 `BluetoothA2dp` Profile 代理实现三大体验：
-     - **戴上即连、入盒即停**：耳机连上自动开播，断开自动停播防外放；
-     - **多点耳机和平共处（智能静音释放 A2DP）**：电脑静音超过 `2.5s` 自动 `pause/flush` 暂停 `AudioTrack`，让蓝牙 `AudioOut` 进入 `Standby: yes` 释放通道给你的主力手机；电脑一出声瞬间唤醒；
-     - **离位返回自动回连**：持久化记住上次连接的蓝牙耳机 MAC（如 `beyerdynamic VERIO 200`），离位断开后后台每 `20s` 温和尝试 A2DP 回连，也可轻触顶栏 **`🎧 重连耳机`** 一键拉回。
-3. **如何彻底消灭「大电流声 / 咔哒杂音」？**
-   - **TCP 4 字节 PCM 帧对齐**：16-bit 立体声每帧 4 字节，`InputStream.read()` 任意拆包一旦差 1 字节就会让高低字节错位变成刺耳电流白噪。我们在服务端按帧打包，并在安卓端加入 `carry` 余字节拼接缓冲，保证写入 `AudioTrack` 的每笔数据严格 4 字节对齐；
-   - **100ms 活跃宽限期**：WASAPI 回调在真实播放时偶尔会抖动 0.5ms，过去超时立刻塞 20ms 静音会在正弦波中间切出噪点；改为 **10ms 回调 + 100ms 活跃宽限期** 后，440 Hz 连续正弦波实测 **零丢帧、零跳变**；
-   - **平滑缓冲适配**：针对 Helio G25 与蓝牙 A2DP（44.1 kHz 重采样）采用 `140ms` 常规混音缓冲（关闭易欠载的 `LOW_LATENCY` 标志），`AudioFlinger` 实测 `underrun = 0`。
-4. **最佳音质设置建议**
-   - Windows 播放设备保持默认 **`16 位，48000 Hz`**，把 **Windows 系统主音量拉到 `100%`**（让 WASAPI Loopback 捕获完整 16-bit 动态范围，避免系统音量过低 + 手机蓝牙音量过低叠加导致 `-45 dB` 衰减），平时只用**手机音量键或耳机触控**调节音量即可。
+- **彻底消灭电流声**：服务端帧对齐 + 安卓端 `carry` 余字节 4 字节对齐 + 100ms 活跃宽限期 + 140ms 平滑缓冲（`underrun = 0`）。
+- **多点耳机和平共处**：静音 2.5s 自动暂停 `AudioTrack` 让蓝牙通道进入 `Standby: yes` 让位给个人手机；离位返回每 20s 后台温和自动回连；Windows 任务栏点静音 `🔇` 通过 `IAudioEndpointVolume::GetMute()` 立即同步停推。
+- **最佳音质建议**：Windows 播放设备保持默认 `16 位 48000 Hz` 且系统音量拉到 `100%`，平时直接用手机音量键或耳机触控调节音量。
 
 ---
 
@@ -152,8 +185,8 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    subgraph Phone["📱 红米 9A（800×360 横屏）"]
-        APK["15 KB 原生 WebView + AudioTrack APK<br/>local.desktophub.office/.Hub<br/>沉浸全屏 · 常亮 · 蓝牙自动传声"]
+    subgraph Phone["📱 红米 9A（1600×720 20:9 横屏）"]
+        APK["15 KB 原生 WebView + AudioTrack APK<br/>local.desktophub.office/.Hub<br/>阳光阁楼 9 层渲染 · 蓝牙自动传声"]
         BT["🎧 蓝牙耳机<br/>A2DP AAC 立体声"]
         APK -- "蓝牙音频" --> BT
     end
@@ -162,7 +195,7 @@ flowchart LR
         TRAY["tray.py 系统托盘 + PowerWatcher<br/>开关机/休眠自动亮熄屏 · 开机自启"]
         API["FastAPI 本地回环服务<br/>仅绑定 127.0.0.1:8789<br/>Host/Origin 严格校验 · WS 1s 推送"]
         ADB["AdbGuard 守护线程<br/>3s 拔插自愈 · adb reverse"]
-        LMON["本机采集与音频桥<br/>CPU/RAM/Hz/开机时间 · Antigravity<br/>CC-Switch SQLite (10m 缓存)<br/>WASAPI Loopback 无损音频流"]
+        LMON["本机采集 · 天气代理 · 音频桥<br/>CPU/RAM/IO/开机时间 · Antigravity<br/>CC-Switch SQLite · Open-Meteo 天气<br/>WASAPI Loopback + 静音键同步"]
         TRAY --> API
         TRAY --> ADB
         API --> LMON
@@ -170,7 +203,7 @@ flowchart LR
 
     subgraph Secondary["🖥️ 副机（.85 · Windows）"]
         AGENT["hub-agent.exe 无黑窗托盘<br/>0.0.0.0:8790 · 开机自启<br/>1s 后台缓存 · 0ms 响应"]
-        RMON["副机采集与切窗<br/>CPU/RAM/Hz/开机时间<br/>Antigravity + Codex 日志<br/>CC-Switch SQLite · Win32 托盘唤醒"]
+        RMON["副机采集与切窗<br/>CPU/RAM/IO/开机时间<br/>Antigravity + Codex 日志<br/>CC-Switch SQLite · Win32 托盘唤醒"]
         AGENT --> RMON
     end
 
@@ -178,11 +211,6 @@ flowchart LR
     APK <== "WebSocket /ws + REST<br/>http://127.0.0.1:8789" ==> API
     API <== "局域网内读指标 & 切窗/显桌<br/>HTTP :8790 (3次离线防抖)" ==> AGENT
 ```
-
-### 安全与合规设计
-- **严格回环绑定**：主力机后端固定监听 `127.0.0.1:8789`，所有 HTTP / WebSocket 请求校验 `Host` 与 `Origin`，绝不暴露到公司局域网。
-- **白名单操作**：远程/本地切窗接口严格限定白名单应用（`antigravity` / `codex`）与 `Win+D` 显示桌面，不执行任意命令。
-- **只读无锁访问**：读取 CC-Switch 数据库统一使用 SQLite URI `mode=ro`（2s 超时），绝不阻塞或干扰运行中的 CC-Switch 客户端。
 
 ---
 
@@ -198,25 +226,17 @@ python -m venv .venv
 ```
 
 - 将 Android `platform-tools`（含 `adb.exe`）放入项目根目录 `platform-tools/`（或加入系统 `PATH` / `HUB_ADB` 环境变量）。
-- 如需自定义副机 IP、端口或安全 Token，复制 [office.example.json](office.example.json) 为 `office.json` 修改（默认指向 `192.168.1.85:8790`）。
+- 如需自定义副机 IP 或默认天气城市（默认 `北京`），复制 [office.example.json](office.example.json) 为 `office.json` 修改，或直接在页面点窗户切换城市。
 
 ### 2. 启动主力机系统托盘（推荐）
 
-双击根目录 [start.bat](start.bat) 即可无黑窗驻留右下角托盘（调试可加 `--console`）：
+双击根目录 [start.bat](start.bat) 无黑窗驻留右下角托盘（右键可切换「☑ 开机自启动」、查看 USB 状态、手动亮/熄屏与刷新 Token）：
 
 ```powershell
 .\start.bat
 ```
 
-右键右下角绿色托盘图标即可操作：
-- **查看 USB 连接状态**（双击图标直达）
-- **唤醒并打开手机全屏** / **立即熄灭手机屏幕**
-- **立即刷新 Token 统计**
-- **☑ 开机自启动**（勾选写入当前用户注册表 `HKCU\...\Run`，免管理员权限）
-
 ### 3. 副机（`.85`）部署无黑窗托盘探针
-
-在主力机一键打包单文件无黑窗 EXE（内含图标、托盘菜单与 SQLite 依赖）：
 
 ```powershell
 .\.venv\Scripts\pyinstaller.exe --onefile --windowed --clean --name hub-agent `
@@ -224,38 +244,30 @@ python -m venv .venv
   --hidden-import pystray._win32 --distpath . agent.py
 ```
 
-将生成的 `hub-agent.exe` 复制到副机任意目录双击运行：
-- 零 CMD 黑窗，直接常驻右下角托盘；
-- 右键托盘图标勾选 **「☑ 开机自启动」** 即可重启自动后台运行（移动 EXE 目录后会自动更新自启路径）；
-- 也可直接源码调试运行：`python agent.py --port 8790 --no-tray`（可选 `--token <密钥> --allow <主力机IP>`）。
+将生成的 `hub-agent.exe` 复制到副机双击运行，右键托盘勾选 **「☑ 开机自启动」** 即可零黑窗常驻后台。
 
 ### 4. 红米 9A（旧手机端）部署与原生沉浸全屏 APK
 
-**手机端一次性设置（开发者选项）**：
-1. 打开 **USB 调试**、**USB 安装**；
-2. 打开 **不锁定屏幕（充电时屏幕不会休眠）** 与 **直接进入系统（关闭锁屏密码）**；
-3. 关闭三项系统动画缩放，保持低功耗流畅；
-4. 在手机系统蓝牙里配对你的蓝牙耳机（后续戴上耳机自动连上手机，App 会自动进入 **`🎧 蓝牙传声`**，放回耳机盒自动停播）。
-
-**构建并安装 15 KB 零 Gradle 原生全屏与音频壳**（锁定横屏、隐藏状态栏/导航条、屏幕常亮、断线自动重试、原生 `AudioTrack` 蓝牙传声）：
+手机开发者选项开启 **USB 调试**、**不锁定屏幕（充电常亮）** 并配对蓝牙耳机后，构建并安装原生壳：
 
 ```powershell
 .\.venv\Scripts\python.exe android\build.py
 .\platform-tools\adb.exe install -r web\desktop-hub-office.apk
 ```
 
-插上带数据传输功能的 Micro-USB 线，主力机 `AdbGuard` 会在 3 秒内自动建立隧道并拉起全屏控制台。
-
 ---
 
 ## ⚙️ 配置与进阶
 
 <details>
-<summary><b>📄 <code>office.json</code> 双机配置示例</b></summary>
+<summary><b>📄 <code>office.json</code> 双机与天气配置示例</b></summary>
 
 ```json
 {
   "localName": "",
+  "weather": {
+    "city": "北京"
+  },
   "remote": {
     "name": "",
     "host": "192.168.1.85",
@@ -265,14 +277,11 @@ python -m venv .venv
   }
 }
 ```
-> `localName` / `remote.name` 留空时默认直接使用 IP 尾段（如 `.245` / `.85`），界面最简洁。
 
 </details>
 
 <details>
 <summary><b>🪝 安装 Antigravity 生命周期 Hook（毫秒级状态同步）</b></summary>
-
-运行脚本将非阻塞上报钩子写入 `~/.gemini/config/hooks.json`，结合底层日志解析实现双保险：
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\install_hooks.py
@@ -283,9 +292,7 @@ python -m venv .venv
 <details>
 <summary><b>📊 CC-Switch Token 统计说明</b></summary>
 
-- 默认读取当前用户的 `~/.cc-switch/cc-switch.db`（可通过环境变量 `CC_SWITCH_DB` 自定义路径）。
-- 兼容 `proxy_request_logs` 与 `usage_daily_rollups`，严格按 CC-Switch 的 `input_token_semantics`（`0 / 1 / 2`）避免缓存 Token 重复计算。
-- 每 **10 分钟（600s）** 后台刷新一次；跨零点自动重置，若启动初值为 `0` 且检测到数据库变动会即时刷新一次。
+- 只读查询 `~/.cc-switch/cc-switch.db`（SQLite `mode=ro`，不阻塞客户端），按 `input_token_semantics`（`0 / 1 / 2`）精准归一化，每 10 分钟刷新缓存且零值变化即时感知。
 
 </details>
 
@@ -297,50 +304,45 @@ python -m venv .venv
 
 | 端 | 方法 & 路径 | 说明 |
 | :--- | :--- | :--- |
-| 主力机 `:8789` | `WS /ws` | 1 秒推送双机资源、AI 三卡状态、今日 Token 与 ADB 隧道状态 |
-| 主力机 `:8789` | `GET /api/health` | 本机/副机连通性、Token 缓存、AI 卡与 ADB 健康快照 |
-| 主力机 `:8789` | `POST /api/ai/focus` | 恢复/置顶/启动对应主机上的 `antigravity` 或 `codex` |
+| 主力机 `:8789` | `WS /ws` | 1 秒推送双机资源、AI 三角色状态/动作分类、今日 Token 与 ADB 状态 |
+| 主力机 `:8789` | `GET /api/health` | 本机/副机连通性、Token、AI 与 ADB 健康快照 |
+| 主力机 `:8789` | `GET /api/weather` · `POST /api/weather/config` | Open-Meteo 实时天气与 3 日预报代理（20 分钟缓存）及城市配置 |
+| 主力机 `:8789` | `POST /api/ai/focus` · `POST /api/ai/event` · `POST /api/ai/ack` | 唤起对应软件、接收 Hook 状态（含 `waiting`）、确认清除完成/异常 |
 | 主力机 `:8789` | `POST /api/desktop` | 触发主机或副机一键显示桌面（`Win+D`） |
-| 主力机 `:8789` | `POST /api/ai/event` | 接收本机 Antigravity Hook 实时事件 |
-| 主力机 `:8789` | `GET /api/audio/status` | 查询本机 WASAPI Loopback 设备、采样率与当前传声客户端数 |
-| 主力机 `:8789` | `GET /api/audio/stream` | 流式推送 48kHz / 16-bit 立体声无损 PCM 供手机端 `AudioTrack` 播放 |
-| 副机 `:8790` | `GET /metrics` | 0ms 返回后台缓存的副机硬件、AI 状态与 CC-Switch Token |
-| 副机 `:8790` | `POST /focus` · `POST /desktop` | 副机窗口置顶/托盘唤醒/启动与显示桌面 |
+| 主力机 `:8789` | `GET /api/audio/status` · `GET /api/audio/stream` | WASAPI Loopback 48kHz 无损 PCM 音频流（含 Windows 静音键联动） |
+| 副机 `:8790` | `GET /metrics` · `POST /focus` · `POST /desktop` | 副机后台缓存指标、窗口唤醒与显示桌面 |
 
 ### 项目目录
 
 ```text
 desktop-hub/
-├── tray.py                     # 主力机 Windows 托盘入口（含开关机电源监听与自启开关）
-├── agent.py                    # 副机独立探针（无黑窗托盘 EXE 源码，内置自启与日志轮转）
+├── tray.py                     # 主力机 Windows 托盘入口（电源联动 + 开机自启）
+├── agent.py                    # 副机无黑窗托盘探针（支持单文件 EXE 打包）
 ├── start.bat                   # 主力机一键启动脚本
-├── office.example.json         # 双机配置模板
-├── tests.py                    # 单元测试套件（12 项全覆盖）
+├── office.example.json         # 双机与天气配置模板
+├── tests.py                    # 单元测试套件（14 项全覆盖）
 ├── server/
-│   ├── main.py                 # FastAPI 本地回环服务、WS 推送与 PCM 音频流接口
-│   ├── machine.py              # 本机 CPU/RAM/IO/刷新率/开机时间/Token 采样
-│   ├── remote.py               # 副机 HTTP 拉取（3 次离线防抖）与切窗转发
-│   ├── ai_tracker.py           # Antigravity + Codex 桌面版双通道状态追踪引擎
+│   ├── main.py                 # FastAPI 本地回环服务、WS、天气与 PCM 音频流接口
+│   ├── weather.py              # Open-Meteo 免 Key 实时天气与 3 日预报缓存代理
+│   ├── machine.py              # 本机 CPU/RAM/IO/开机时间/Token 采样
+│   ├── remote.py               # 副机 HTTP 拉取（3 次离线防抖）与配置读写
+│   ├── ai_tracker.py           # Antigravity + Codex 双通道追踪（支持超大行日志与 waiting）
 │   ├── token_usage.py          # CC-Switch SQLite 只读统计与 10 分钟缓存
-│   ├── audio_bridge.py         # Windows WASAPI Loopback 免驱音频捕获与广播器
+│   ├── audio_bridge.py         # Windows WASAPI Loopback 音频桥 + 任务栏静音键同步
 │   ├── launcher.py             # Win32 托盘唤醒、强制置顶与 MSIX Codex 启动器
 │   ├── adb_guard.py            # USB ADB 断线自愈守护与手机亮/熄屏控制
-│   ├── autostart.py            # Windows HKCU Run 注册表开机自启管理
-│   └── hub.ico                 # 应用与托盘图标
+│   └── autostart.py            # Windows HKCU Run 注册表开机自启管理
 ├── web/
-│   ├── index.html              # 零构建极简暗色前端（800×360 适配）
-│   ├── style.css               # 环形表盘 + Token 高亮条 + 蓝牙按钮 + AI 竖卡
-│   ├── app.js                  # ES2018 原生脚本（Chromium 97 兼容）
-│   └── sprites/                # Gemini 娘 & GPT 白龙娘 6 套透明 Animated WebP
+│   ├── index.html              # 9 层阁楼场景、6 类场景化弹窗与昼夜木质双机底栏
+│   ├── app.js                  # 30/15/10 FPS 分频主循环、WS、音频桥与热点调度
+│   ├── css/                    # loft.css（NPC 名牌与昼夜底栏）+ overlays.css（手账/日历/便签）
+│   ├── js/                     # store / time-system / weather-system / room-nav / room-scene / character-fsm / ui-hud / ambient-audio
+│   └── assets/                 # manifest.json + 分层透明阁楼底图/遮挡层 + 3 角色 48 帧动作 + 三花猫
 ├── android/
 │   ├── Hub.java                # 15 KB 零 Gradle 原生沉浸全屏 + AudioTrack 蓝牙传声壳
 │   ├── AndroidManifest.xml     # 横屏锁定与硬件加速配置
 │   └── build.py                # 一键编译签名 APK 脚本
-├── scripts/
-│   ├── agy_hook.py             # Antigravity 非阻塞事件上报脚本
-│   ├── install_hooks.py        # 自动注入 hooks.json
-│   └── install_startup.py      # 命令行开机自启辅助脚本
-└── docs/images/                # README 展示图与实机截图
+└── docs/images/                # 真机实拍图、移动拖拽实录 GIF 与架构图
 ```
 
 ---
@@ -350,5 +352,3 @@ desktop-hub/
 ```powershell
 .\.venv\Scripts\python.exe -m unittest tests.py -v
 ```
-
-涵盖本地回环 Host/Origin 守卫、WebSocket 双机与 AI 三卡推送、Codex 长思考/完成日志解析、CC-Switch 三种语义 Token 统计与缓存、WASAPI 音频桥声道归一化与接口保护、ADB 隧道与熄屏控制、以及 Windows 注册表开机自启动全链路。

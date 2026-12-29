@@ -12,7 +12,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 import agent
-from server import adb_guard, ai_tracker, audio_bridge, autostart, machine, main, remote, token_usage
+from server import adb_guard, ai_tracker, audio_bridge, autostart, machine, main, remote, token_usage, weather
 
 
 def _proc(stdout='', stderr='', returncode=0):
@@ -62,6 +62,11 @@ class OfficeHubTest(unittest.TestCase):
         ok_stop = self.client.post('/api/ai/event', json={'app': 'antigravity', 'event': 'Stop', 'step': 3})
         self.assertEqual(ok_stop.status_code, 200)
         self.assertEqual(ok_stop.json()['state']['status'], 'done')
+
+        ok_wait = self.client.post('/api/ai/event', json={'app': 'antigravity', 'event': 'waiting', 'detail': '等待确认方案'})
+        self.assertEqual(ok_wait.status_code, 200)
+        self.assertEqual(ok_wait.json()['state']['status'], 'waiting')
+        self.assertEqual(ok_wait.json()['state']['activity'], 'waiting')
 
         ok_ack = self.client.post('/api/ai/ack', json={'node': 'local', 'app': 'antigravity'})
         self.assertEqual(ok_ack.status_code, 200)
@@ -139,6 +144,45 @@ class OfficeHubTest(unittest.TestCase):
                     snap2 = tracker.snapshot()['codex']
                     self.assertEqual(snap2['status'], 'done')
                     self.assertEqual(snap2['progress'], 100)
+
+    def test_codex_large_single_line_tail_recovery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            sess_dir = home / '.codex' / 'sessions' / '2026' / '12' / '29'
+            sess_dir.mkdir(parents=True)
+            log_file = sess_dir / 'rollout-big.jsonl'
+            # Single line > 256 KB (e.g. screenshot payload)
+            huge_line = json.dumps({'type': 'response_item', 'payload': {'type': 'function_call_output', 'output': 'A' * 350000}})
+            log_file.write_text(
+                json.dumps({'type': 'event_msg', 'payload': {'type': 'task_started'}}) + '\n' + huge_line + '\n',
+                encoding='utf-8',
+            )
+            tracker = ai_tracker.AiTracker(apps=('codex',), home=home)
+            with patch('server.ai_tracker._running_process_names', return_value={'codex.exe'}):
+                snap = tracker.snapshot()['codex']
+                self.assertEqual(snap['status'], 'running')
+
+    def test_weather_wmo_mapping_and_api(self):
+        self.assertEqual(weather.map_wmo_condition(0, 5), 'clear')
+        self.assertEqual(weather.map_wmo_condition(3, 8), 'cloudy')
+        self.assertEqual(weather.map_wmo_condition(45, 2), 'fog')
+        self.assertEqual(weather.map_wmo_condition(61, 10), 'rain_light')
+        self.assertEqual(weather.map_wmo_condition(65, 20), 'rain_heavy')
+        self.assertEqual(weather.map_wmo_condition(95, 25), 'thunder')
+        self.assertEqual(weather.map_wmo_condition(73, 12), 'snow')
+        self.assertEqual(weather.map_wmo_condition(0, 38), 'wind')
+
+        sample_w = {
+            'ok': True, 'city': '北京', 'condition': 'clear', 'conditionLabel': '晴朗',
+            'temp': 4.5, 'feelsLike': 2.0, 'humidity': 38, 'windKmh': 11.0,
+            'daily': [], 'updatedAt': 1700000000, 'source': 'open-meteo', 'error': '',
+        }
+        with patch('server.weather.service.get_weather', return_value=sample_w):
+            res = self.client.get('/api/weather')
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.json()['city'], '北京')
+            bad = self.client.get('/api/weather', headers={'host': '192.168.1.9:8789'})
+            self.assertEqual(bad.status_code, 403)
 
     def test_machine_sample_fields(self):
         snap = machine.sample()
