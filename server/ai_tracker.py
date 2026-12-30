@@ -742,7 +742,7 @@ class AiTracker:
                     state['progress'] = 0
 
                 state['id'] = app_id
-                state['name'] = 'Antigravity' if app_id == 'antigravity' else 'Codex (GPT)'
+                state['name'] = 'Antigravity' if app_id == 'antigravity' else 'ChatGPT'
                 state['activity'] = classify_activity(
                     state.get('status'),
                     state.get('detail'),

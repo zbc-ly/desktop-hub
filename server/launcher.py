@@ -308,7 +308,7 @@ def focus_or_launch(app_id, custom_path=''):
         return {'ok': True, 'action': 'cooldown', 'message': '已发送切换指令'}
     _cooldowns[app_id] = now
 
-    label = 'Antigravity' if app_id == 'antigravity' else 'Codex'
+    label = 'Antigravity' if app_id == 'antigravity' else 'ChatGPT'
 
     # 1. Focus visible or taskbar-minimized window directly
     hwnd = _find_window(app_id, include_hidden=False)

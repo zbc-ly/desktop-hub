@@ -4,155 +4,147 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#f5ead4">
-  <title>Desktop Hub · 阳光阁楼 AI 桌面小屋</title>
+  <title>Desktop Hub · 阳光共享办公阁楼</title>
   <link rel="icon" href="/hub.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/loft.css">
   <link rel="stylesheet" href="/css/overlays.css">
 </head>
 <body>
-  <div id="app" class="loft-app">
-    <!-- Top & Mid 80%: 9-Layer Living Loft Studio Scene -->
-    <section id="loft-stage" class="loft-stage" aria-label="二次元 AI 桌面小屋">
-      <!-- L1-L3: Outdoor Sky, Celestial Bodies, Distant City/Trees & 8-Weather Particles -->
+  <div id="app" class="loft-app" data-tone="day">
+    <!-- Full 1600x720 (20:9) Unified Loft Scene -->
+    <section id="loft-stage" class="loft-stage" aria-label="AI 共享办公阁楼">
+      <!-- L1-L3: Outdoor Sky, Sun/Moon/Stars, Distant City/Trees & 8-Weather Particles -->
       <canvas id="layer-outdoor" class="layer-canvas layer-outdoor" aria-hidden="true"></canvas>
 
-      <!-- L4: Alpha-cutout Wooden Loft Architecture -->
-      <img class="layer-img layer-room" src="/assets/scene/loft-room-shell.webp" alt="" draggable="false" />
+      <!-- L4: Alpha-cutout Fixed Loft Room (Left Bench, Raised Tatami, Orange Beanbag, 3 Chairs & Oak Desk) -->
+      <img class="layer-img layer-room" src="/assets/v2/scene/loft-room.webp" alt="" draggable="false" />
 
-      <!-- Drag-proximity warm furniture highlight indicator -->
-      <div id="furniture-glow" class="furniture-glow" hidden></div>
-
-      <!-- L5/L6: Interactive Hotspots, Living Cat & 3 AI Characters -->
+      <!-- L5/L6: Interactive Hotspots, 3 Independent Characters (100% Opaque) & Standalone Beanbag Cat -->
       <div id="layer-characters" class="layer-entities">
-        <button id="hs-window" class="hotspot hs-window" type="button" title="点击查看实时天气与预报" aria-label="查看天气"></button>
-        <button id="hs-pc-local" class="hotspot hs-pc-local" type="button" title="主力机电脑 · 点击查看详情" aria-label="主力机详情"></button>
-        <button id="hs-pc-remote" class="hotspot hs-pc-remote" type="button" title="副机电脑 · 点击查看详情" aria-label="副机详情"></button>
-        <button id="hs-lantern" class="hotspot hs-lantern" type="button" title="复古提灯 · 点击开关台灯" aria-label="开关提灯"></button>
+        <button id="hs-window-left" class="hotspot hs-window-left" type="button" title="点击查看天气与预报" aria-label="查看天气"></button>
+        <button id="hs-window" class="hotspot hs-window" type="button" title="点击查看天气与预报" aria-label="查看天气"></button>
+        <button id="hs-mini-lamp" class="hotspot hs-mini-lamp" type="button" title="开关窗台小台灯" aria-label="开关小台灯"></button>
+        <button id="hs-floor-lamp" class="hotspot hs-floor-lamp" type="button" title="开关落地灯" aria-label="开关落地灯"></button>
 
-        <!-- Desk Wooden Retro Digital Clock -->
-        <button id="desk-clock" class="desk-clock" type="button" title="点击查看日期与复古电子钟">
-          <span id="desk-clock-hms" class="desk-clock-hms">--:--:--</span>
+        <!-- Sill Retro Digital Clock -->
+        <button id="desk-clock" class="desk-clock" type="button" title="点击进入复古电子专注时钟">
+          <span id="desk-clock-hm" class="desk-clock-hm">--:--</span>
         </button>
 
-        <!-- Living Calico Cat -->
-        <button id="loft-cat" class="loft-cat" type="button" title="点击逗猫">
+        <!-- Standalone Calico Cat (appears on Orange Beanbag whenever ChatGPT .85 is working at her desk!) -->
+        <button id="loft-cat" class="loft-cat" type="button" title="点击逗猫" hidden>
           <span class="cat-fx" aria-hidden="true"></span>
           <img src="/assets/props/cat-sleep.webp" alt="三花猫" draggable="false" />
         </button>
       </div>
 
-      <!-- L5b: Desk tabletop & laptops foreground occlusion (z=62) -->
-      <img class="layer-img layer-desk-front" src="/assets/scene/desk-front.webp" alt="" draggable="false" />
+      <!-- L5a: Curved Front Rim of Right Orange Beanbag Occlusion (z=57, wraps around ChatGPT .85's lower body!) -->
+      <img class="layer-img layer-beanbag-front" src="/assets/v2/scene/beanbag-front.webp" alt="" draggable="false" />
 
-      <!-- L5c: Beanbag soft front rim occlusion (z=68) -->
-      <img class="layer-img layer-beanbag-front" src="/assets/scene/beanbag-front.webp" alt="" draggable="false" />
+      <!-- L5b: Foreground Wooden Desk Tabletop & Front Plank Occlusion (z=62) -->
+      <img class="layer-img layer-desk-front" src="/assets/v2/scene/desk-front.webp" alt="" draggable="false" />
 
-      <!-- L7: Foreground Depth Foliage & Vinyl Corner (z=78) -->
-      <img class="layer-img layer-foreground" src="/assets/scene/foreground-frame.webp" alt="" draggable="false" />
+      <!-- L5c: 3 Independent Open/Closed Laptops seated ON TOP of desk mats (z=68) -->
+      <div id="layer-laptops" class="layer-laptops"></div>
 
-      <!-- L8: Indoor Lighting, Sunbeams, Dust, Steam, Laptop Glow & Lantern Pool (z=82) -->
+      <!-- L6b: Crisp Comic Puff / Starlight Transition Burst Layer (z=74) -->
+      <div id="layer-fx" class="layer-fx" aria-hidden="true"></div>
+
+      <!-- L7: Foreground Upper Trailing Ivy Corners (z=78) -->
+      <img class="layer-img layer-foreground" src="/assets/v2/scene/foreground-ivy.webp" alt="" draggable="false" />
+
+      <!-- L8: Additive Sunbeams, Dust, Mug Steam, Laptop Glow & Lamp Pools (z=82, zero character washout!) -->
       <canvas id="layer-lighting" class="layer-canvas layer-lighting" aria-hidden="true"></canvas>
 
-      <!-- L9: Wall Chalkboard + Lightweight Game-NPC Floating HUD -->
-      <aside class="chalkboard" aria-label="小屋黑板状态">
-        <div class="board-title">DESKTOP<br>HUB</div>
-        <div class="board-rule"></div>
-        <div id="board-date" class="board-date">--月--日 星期-</div>
-        <button id="board-weather-btn" class="board-weather" type="button" onclick="document.getElementById('hs-window').click()">
-          <span id="board-weather-mini">北京 · 晴朗</span>
-        </button>
+      <!-- L9a: Right Wall Chalkboard Controls -->
+      <aside class="chalkboard" aria-label="阁楼黑板控制台">
+        <div class="board-title">DESKTOP HUB</div>
+        <div class="board-row-date">
+          <span id="board-date" class="board-date">--月--日</span>
+          <button id="board-weather-btn" class="board-weather" type="button" onclick="document.getElementById('hs-window').click()">
+            <span id="board-weather-mini">☀ --°C</span>
+          </button>
+        </div>
         <button id="board-audio-btn" class="board-btn" type="button" title="切换电脑声音转发到手机蓝牙耳机">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
           <span id="board-audio-txt">蓝牙传声</span>
         </button>
-        <div class="board-usb">
-          <i id="board-usb-dot" class="usb-dot"></i>
-          <span id="board-usb-txt">USB · 连接中</span>
+        <div class="board-foot">
+          <span class="board-usb">
+            <i id="board-usb-dot" class="usb-dot"></i>
+            <span id="board-usb-txt">USB · 127.0.0.1</span>
+          </span>
+          <button id="board-settings-btn" class="board-gear" type="button" title="手账本设置" aria-label="设置">⚙</button>
         </div>
-        <button id="board-settings-btn" class="board-gear" type="button" title="手账本设置（帧率/天气/昼夜/环境音）" aria-label="设置">⚙ 设置</button>
       </aside>
 
-      <div id="layer-bubbles" class="layer-bubbles"></div>
+      <!-- L9b: Desk Front-Edge Embedded 3-Station Status Strip (Replaces overhead bubbles!) -->
+      <div class="desk-edge-bar" aria-label="三工位状态栏">
+        <button id="desk-slot-0" class="desk-slot" type="button" title="点击查看 Antigravity .245 任务便签">
+          <span class="desk-slot-main">
+            <i class="desk-led" data-led="idle"></i>
+            <strong class="desk-label">Antigravity .245</strong>
+            <span class="desk-state">休息中</span>
+          </span>
+          <span class="desk-prog"><i class="desk-prog-fill"></i></span>
+        </button>
+
+        <button id="desk-slot-1" class="desk-slot" type="button" title="点击查看 Antigravity .85 任务便签">
+          <span class="desk-slot-main">
+            <i class="desk-led" data-led="idle"></i>
+            <strong class="desk-label">Antigravity .85</strong>
+            <span class="desk-state">休息中</span>
+          </span>
+          <span class="desk-prog"><i class="desk-prog-fill"></i></span>
+        </button>
+
+        <button id="desk-slot-2" class="desk-slot" type="button" title="点击查看 ChatGPT .85 任务便签">
+          <span class="desk-slot-main">
+            <i class="desk-led" data-led="idle"></i>
+            <strong class="desk-label">ChatGPT .85</strong>
+            <span class="desk-state">休息中</span>
+          </span>
+          <span class="desk-prog"><i class="desk-prog-fill"></i></span>
+        </button>
+      </div>
+
+      <!-- L9c: Floating Rounded Warm Cream / Night Walnut Dual-PC Monitor Strip (No Hz!) -->
+      <footer id="pc-dock" class="pc-dock" data-tone="day" aria-label="双机实时监控">
+        <div id="row-local" class="pc-row" title="点击查看主力机详情">
+          <span class="c-ip"><strong id="local-ip">192.168.1.--</strong></span>
+          <i class="c-dot"></i>
+          <span class="c-tok"><em class="c-u">Token</em> <strong id="local-tok">--</strong></span>
+          <i class="c-dot"></i>
+          <span class="c-cpu"><em class="c-u">CPU</em> <strong id="local-cpu">--%</strong> <span id="local-cpu-sub" class="c-sub">--GHz --T</span></span>
+          <i class="c-dot"></i>
+          <span class="c-ram"><em class="c-u">RAM</em> <strong id="local-ram">--%</strong> <span id="local-ram-sub" class="c-sub">--/--G</span></span>
+          <i class="c-dot"></i>
+          <span class="c-boot"><em class="c-u">开机</em> <strong id="local-boot">--:--</strong></span>
+          <i class="c-dot"></i>
+          <span class="c-io"><strong id="local-net">↓--</strong> <strong id="local-disk">W --</strong></span>
+          <button id="local-desk-btn" class="m-desk-btn" type="button" title="主力机显示桌面 (Win+D)" aria-label="主力机显示桌面">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          </button>
+        </div>
+
+        <div id="row-remote" class="pc-row" title="点击查看副机详情">
+          <span class="c-ip"><strong id="remote-ip">192.168.1.85</strong></span>
+          <i class="c-dot"></i>
+          <span class="c-tok"><em class="c-u">Token</em> <strong id="remote-tok">--</strong></span>
+          <i class="c-dot"></i>
+          <span class="c-cpu"><em class="c-u">CPU</em> <strong id="remote-cpu">--%</strong> <span id="remote-cpu-sub" class="c-sub">--GHz --T</span></span>
+          <i class="c-dot"></i>
+          <span class="c-ram"><em class="c-u">RAM</em> <strong id="remote-ram">--%</strong> <span id="remote-ram-sub" class="c-sub">--/--G</span></span>
+          <i class="c-dot"></i>
+          <span class="c-boot"><em class="c-u">开机</em> <strong id="remote-boot">--:--</strong></span>
+          <i class="c-dot"></i>
+          <span class="c-io"><strong id="remote-net">↓--</strong> <strong id="remote-disk">W --</strong></span>
+          <button id="remote-desk-btn" class="m-desk-btn" type="button" title="副机显示桌面 (Win+D)" aria-label="副机显示桌面">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          </button>
+        </div>
+      </footer>
     </section>
-
-    <!-- Bottom 20%: Unified Wooden Desk-Edge Dual-PC Bar (No Hz, Strict Grid Alignment, Auto Day/Night Walnut) -->
-    <footer id="pc-dock" class="pc-dock" data-tone="day" aria-label="双机实时监控">
-      <div id="row-local" class="pc-row" title="点击查看主力机详情">
-        <div class="col-dev">
-          <span class="dev-dot local" aria-hidden="true"></span>
-          <strong id="local-ip" class="v-ip">192.168.1.--</strong>
-        </div>
-        <div class="col-tok">
-          <span class="u-lbl">今日</span>
-          <strong id="local-tok" class="v-tok">--</strong>
-        </div>
-        <div class="col-meter">
-          <div class="meter-top">
-            <span class="u-lbl">CPU</span>
-            <strong id="local-cpu" class="v-num">--%</strong>
-            <span id="local-cpu-sub" class="u-sub">--GHz --T</span>
-          </div>
-          <div class="meter-rail"><i id="local-cpu-bar" class="meter-fill"></i></div>
-        </div>
-        <div class="col-meter">
-          <div class="meter-top">
-            <span class="u-lbl">RAM</span>
-            <strong id="local-ram" class="v-num">--%</strong>
-            <span id="local-ram-sub" class="u-sub">--/--G</span>
-          </div>
-          <div class="meter-rail"><i id="local-ram-bar" class="meter-fill"></i></div>
-        </div>
-        <div class="col-boot">
-          <span class="u-lbl">开机</span>
-          <strong id="local-boot" class="v-plain">--:--</strong>
-        </div>
-        <div class="col-io">
-          <strong id="local-net" class="v-io">↓--</strong>
-          <strong id="local-disk" class="v-io">W--</strong>
-        </div>
-        <button id="local-desk-btn" class="m-desk-btn" type="button" title="主力机显示桌面 (Win+D)" aria-label="主力机显示桌面">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-        </button>
-      </div>
-
-      <div id="row-remote" class="pc-row" title="点击查看副机详情">
-        <div class="col-dev">
-          <span class="dev-dot remote" aria-hidden="true"></span>
-          <strong id="remote-ip" class="v-ip">192.168.1.85</strong>
-        </div>
-        <div class="col-tok">
-          <span class="u-lbl">今日</span>
-          <strong id="remote-tok" class="v-tok">--</strong>
-        </div>
-        <div class="col-meter">
-          <div class="meter-top">
-            <span class="u-lbl">CPU</span>
-            <strong id="remote-cpu" class="v-num">--%</strong>
-            <span id="remote-cpu-sub" class="u-sub">--GHz --T</span>
-          </div>
-          <div class="meter-rail"><i id="remote-cpu-bar" class="meter-fill"></i></div>
-        </div>
-        <div class="col-meter">
-          <div class="meter-top">
-            <span class="u-lbl">RAM</span>
-            <strong id="remote-ram" class="v-num">--%</strong>
-            <span id="remote-ram-sub" class="u-sub">--/--G</span>
-          </div>
-          <div class="meter-rail"><i id="remote-ram-bar" class="meter-fill"></i></div>
-        </div>
-        <div class="col-boot">
-          <span class="u-lbl">开机</span>
-          <strong id="remote-boot" class="v-plain">--:--</strong>
-        </div>
-        <div class="col-io">
-          <strong id="remote-net" class="v-io">↓--</strong>
-          <strong id="remote-disk" class="v-io">W--</strong>
-        </div>
-        <button id="remote-desk-btn" class="m-desk-btn" type="button" title="副机显示桌面 (Win+D)" aria-label="副机显示桌面">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-        </button>
-      </div>
-    </footer>
 
     <!-- Diegetic Modal 1: Window Weather Calendar -->
     <div id="modal-weather" class="loft-modal" hidden>
@@ -185,12 +177,12 @@
       </div>
     </div>
 
-    <!-- Diegetic Modal 3: Sticky-Note AI Task Detail (tap NPC status text) -->
+    <!-- Diegetic Modal 3: Sticky-Note AI Task Detail -->
     <div id="modal-task" class="loft-modal" hidden>
       <div class="modal-card modal-sticky">
         <div class="sticky-tape" aria-hidden="true"></div>
         <div class="modal-head">
-          <h3 id="task-modal-title">工作便签</h3>
+          <h3 id="task-modal-title">工位便签</h3>
           <button type="button" class="modal-close" aria-label="关闭">✕</button>
         </div>
         <div id="task-modal-body"></div>
@@ -215,7 +207,7 @@
       </div>
     </div>
 
-    <!-- Diegetic Modal 5: Sketchbook/Notebook Settings -->
+    <!-- Diegetic Modal 5: Sketchbook Settings -->
     <div id="modal-settings" class="loft-modal" hidden>
       <div class="modal-card modal-notebook modal-wide">
         <div class="nb-spiral" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>

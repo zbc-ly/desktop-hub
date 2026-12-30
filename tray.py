@@ -6,11 +6,13 @@ when the PC shuts down or sleeps.
 """
 import argparse
 import asyncio
+import ctypes
 import logging
 import os
 import socket
 import sys
 import threading
+import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -41,6 +43,10 @@ LEGACY_SHORTCUT = autostart.legacy_startup_shortcut('Desktop Hub Office.lnk')
 PBT_APMSUSPEND = 0x0004
 PBT_APMRESUMESUSPEND = 0x0007
 PBT_APMRESUMEAUTOMATIC = 0x0012
+WM_WTSSESSION_CHANGE = 0x02B1
+WTS_SESSION_LOCK = 0x7
+WTS_SESSION_UNLOCK = 0x8
+NOTIFY_FOR_THIS_SESSION = 0
 
 STATUS_LABELS = {
     'connected': '已连接（USB 隧道就绪）',
@@ -90,7 +96,7 @@ def show_status(port):
     if adb.get('error'):
         lines.append(f'详情：{adb["error"]}')
     lines.append('')
-    lines.append('开机/唤醒自动亮屏打开，关机/休眠自动熄屏。')
+    lines.append('开机/解锁/唤醒自动亮屏打开，锁屏/关机/休眠自动熄屏。')
     _msgbox_async('\n'.join(lines), 'Desktop Hub · 工位监控')
 
 
@@ -108,7 +114,7 @@ def sleep_phone_now():
 
 
 class PowerWatcher:
-    """Hidden Win32 window listening for PC shutdown, logoff, suspend, and resume."""
+    """Hidden Win32 window listening for PC lock, unlock, shutdown, logoff, suspend, and resume."""
 
     def __init__(self, on_sleep, on_wake, on_shutdown):
         self._on_sleep = on_sleep
@@ -116,31 +122,51 @@ class PowerWatcher:
         self._on_shutdown = on_shutdown
         self._hwnd = None
         self._thread = None
+        self._wts_registered = False
 
     def start(self):
+        # Ensure Windows notifies us BEFORE killing background processes like adb.exe during shutdown
+        try:
+            ctypes.windll.kernel32.SetProcessShutdownParameters(0x3FF, 0)
+        except Exception:
+            pass
         self._thread = threading.Thread(target=self._run, name='power-watcher', daemon=True)
         self._thread.start()
 
+    def _safe_sleep(self, reason):
+        logging.info('%s -> sleeping phone', reason)
+        try:
+            self._on_sleep()
+        except Exception:
+            logging.exception('Error sleeping phone on %s', reason)
+
     def _wndproc(self, hwnd, msg, wparam, lparam):
         if msg == C.WM_QUERYENDSESSION:
-            logging.info('Windows shutdown/logoff detected (WM_QUERYENDSESSION) -> sleeping phone')
             try:
-                self._on_sleep()
+                ctypes.windll.user32.ShutdownBlockReasonCreate(hwnd, '正在熄灭手机副屏…')
             except Exception:
-                logging.exception('Error sleeping phone on WM_QUERYENDSESSION')
+                pass
+            self._safe_sleep('Windows shutdown/logoff (WM_QUERYENDSESSION)')
+            try:
+                ctypes.windll.user32.ShutdownBlockReasonDestroy(hwnd)
+            except Exception:
+                pass
             return 1
         if msg == C.WM_ENDSESSION:
             if wparam:
                 logging.info('Windows session ending (WM_ENDSESSION)')
                 self._on_shutdown()
             return 0
+        if msg == WM_WTSSESSION_CHANGE:
+            if wparam == WTS_SESSION_LOCK:
+                threading.Thread(target=self._safe_sleep, args=('Windows locked (Win+L)',), daemon=True).start()
+            elif wparam == WTS_SESSION_UNLOCK:
+                logging.info('Windows unlocked -> waking phone')
+                threading.Thread(target=self._on_wake, daemon=True).start()
+            return 0
         if msg == C.WM_POWERBROADCAST:
             if wparam == PBT_APMSUSPEND:
-                logging.info('Windows suspending -> sleeping phone')
-                try:
-                    self._on_sleep()
-                except Exception:
-                    logging.exception('Error sleeping phone on suspend')
+                self._safe_sleep('Windows suspending (PBT_APMSUSPEND)')
             elif wparam in (PBT_APMRESUMESUSPEND, PBT_APMRESUMEAUTOMATIC):
                 logging.info('Windows resumed -> waking phone')
                 threading.Thread(target=self._on_wake, daemon=True).start()
@@ -157,9 +183,21 @@ class PowerWatcher:
             self._hwnd = win32gui.CreateWindow(
                 atom, 'DesktopHubPowerWatcher', 0, 0, 0, 0, 0, 0, 0, wc.hInstance, None
             )
+            try:
+                ok = ctypes.windll.wtsapi32.WTSRegisterSessionNotification(self._hwnd, NOTIFY_FOR_THIS_SESSION)
+                self._wts_registered = bool(ok)
+                logging.info('WTSRegisterSessionNotification registered=%s', self._wts_registered)
+            except Exception:
+                logging.warning('Failed to register WTS session lock notification')
             win32gui.PumpMessages()
         except Exception:
             logging.exception('PowerWatcher failed')
+        finally:
+            if self._wts_registered and self._hwnd:
+                try:
+                    ctypes.windll.wtsapi32.WTSUnRegisterSessionNotification(self._hwnd)
+                except Exception:
+                    pass
 
     def stop(self):
         if self._hwnd:
@@ -194,9 +232,7 @@ async def run(port, use_adb=True, auto_open=True):
 
     def on_wake_resume():
         if use_adb:
-            # Give USB controller a brief moment after PC resume
-            import time
-            time.sleep(1.5)
+            time.sleep(0.6)
             main.guard.reconnect(open_browser=True)
 
     watcher = PowerWatcher(

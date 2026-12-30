@@ -1,0 +1,181 @@
+{
+  "room": {
+    "id": "shared-loft-v2",
+    "name": "阳光共享办公阁楼",
+    "logicalWidth": 1600,
+    "logicalHeight": 720,
+    "assets": {
+      "roomShell": "/assets/v2/scene/loft-room.webp",
+      "deskFront": "/assets/v2/scene/desk-front.webp",
+      "foregroundIvy": "/assets/v2/scene/foreground-ivy.webp"
+    },
+    "cat": {
+      "x": 0.902,
+      "y": 0.642,
+      "sprites": {
+        "sleep": "/assets/props/cat-sleep.webp",
+        "sit": "/assets/props/cat-sit.webp",
+        "stretch": "/assets/props/cat-stretch.webp",
+        "walk": "/assets/props/cat-walk.webp"
+      }
+    }
+  },
+  "stations": [
+    {
+      "id": "local:antigravity",
+      "slotIndex": 0,
+      "node": "local",
+      "app": "antigravity",
+      "displayName": "Antigravity",
+      "theme": "purple",
+      "hasCatEars": true,
+      "hasTail": true,
+      "breathHz": 0.37,
+      "workPos": { "x": 0.328, "y": 0.618, "widthPct": 13.8, "heightPct": 28.0 },
+      "restPos": { "x": 0.486, "y": 0.376, "widthPct": 13.2, "heightPct": 25.5 },
+      "restWidePos": { "x": 0.486, "y": 0.388, "widthPct": 22.8, "heightPct": 27.5 },
+      "laptopPos": { "x": 0.354, "y": 0.612, "openW": 10.6, "closedW": 9.0 },
+      "laptop": {
+        "closed": "/assets/v2/laptops/purple-closed.webp",
+        "open": "/assets/v2/laptops/purple-open.webp"
+      },
+      "deskSlotX": 0.335,
+      "restKind": "tatami",
+      "restSprites": {
+        "game_1": "/assets/v2/chars/ag-245/rest_game_1.webp",
+        "game_2": "/assets/v2/chars/ag-245/rest_game_2.webp",
+        "game_prone_1": "/assets/v2/chars/ag-245/rest_game_prone_1.webp",
+        "game_prone_2": "/assets/v2/chars/ag-245/rest_game_prone_2.webp",
+        "game_win": "/assets/v2/chars/ag-245/rest_game_win.webp",
+        "game_look": "/assets/v2/chars/ag-245/rest_game_look.webp",
+        "window": "/assets/v2/chars/ag-245/rest_window.webp",
+        "pillow": "/assets/v2/chars/ag-245/rest_pillow.webp",
+        "yawn": "/assets/v2/chars/ag-245/rest_yawn.webp",
+        "sleep_1": "/assets/v2/chars/ag-245/rest_sleep_deep.webp",
+        "sleep_deep": "/assets/v2/chars/ag-245/rest_sleep_deep.webp",
+        "sleep_twitch": "/assets/v2/chars/ag-245/rest_sleep_twitch.webp",
+        "sleep_rub": "/assets/v2/chars/ag-245/rest_sleep_rub.webp",
+        "sleep_pout": "/assets/v2/chars/ag-245/rest_sleep_pout.webp",
+        "headpat": "/assets/v2/chars/ag-245/rest_headpat.webp",
+        "happy": "/assets/v2/chars/ag-245/rest_happy.webp"
+      },
+      "workSprites": {
+        "type_1": "/assets/v2/chars/ag-245/work_type_1.webp",
+        "type_2": "/assets/v2/chars/ag-245/work_type_2.webp",
+        "kb_glance": "/assets/v2/chars/ag-245/work_kb_glance.webp",
+        "stretch": "/assets/v2/chars/ag-245/work_stretch.webp",
+        "headpat": "/assets/v2/chars/ag-245/work_headpat.webp",
+        "mouse": "/assets/v2/chars/ag-245/work_mouse.webp",
+        "think": "/assets/v2/chars/ag-245/work_think.webp",
+        "wait": "/assets/v2/chars/ag-245/work_wait.webp",
+        "done": "/assets/v2/chars/ag-245/work_done.webp",
+        "error": "/assets/v2/chars/ag-245/work_error.webp",
+        "blink": "/assets/v2/chars/ag-245/work_blink.webp"
+      }
+    },
+    {
+      "id": "remote:antigravity",
+      "slotIndex": 1,
+      "node": "remote",
+      "app": "antigravity",
+      "displayName": "Antigravity",
+      "theme": "green",
+      "hasCatEars": true,
+      "hasTail": false,
+      "breathHz": 0.31,
+      "workPos": { "x": 0.490, "y": 0.618, "widthPct": 11.8, "heightPct": 28.0 },
+      "restPos": { "x": 0.114, "y": 0.532, "widthPct": 12.2, "heightPct": 26.5 },
+      "restWidePos": { "x": 0.122, "y": 0.568, "widthPct": 20.8, "heightPct": 30.0 },
+      "laptopPos": { "x": 0.514, "y": 0.612, "openW": 10.6, "closedW": 9.0 },
+      "laptop": {
+        "closed": "/assets/v2/laptops/green-closed.webp",
+        "open": "/assets/v2/laptops/green-open.webp"
+      },
+      "deskSlotX": 0.505,
+      "restKind": "bench",
+      "restSprites": {
+        "read_1": "/assets/v2/chars/ag-85/rest_read_prone_1.webp",
+        "read_2": "/assets/v2/chars/ag-85/rest_read_prone_2.webp",
+        "read_prone_1": "/assets/v2/chars/ag-85/rest_read_prone_1.webp",
+        "read_prone_2": "/assets/v2/chars/ag-85/rest_read_prone_2.webp",
+        "read_look": "/assets/v2/chars/ag-85/rest_read_look.webp",
+        "side_phone": "/assets/v2/chars/ag-85/rest_side_phone.webp",
+        "tea": "/assets/v2/chars/ag-85/rest_tea.webp",
+        "phone": "/assets/v2/chars/ag-85/rest_side_phone.webp",
+        "window": "/assets/v2/chars/ag-85/rest_window.webp",
+        "yawn": "/assets/v2/chars/ag-85/rest_yawn.webp",
+        "sleep": "/assets/v2/chars/ag-85/rest_sleep_deep.webp",
+        "sleep_deep": "/assets/v2/chars/ag-85/rest_sleep_deep.webp",
+        "sleep_twitch": "/assets/v2/chars/ag-85/rest_sleep_twitch.webp",
+        "sleep_rub": "/assets/v2/chars/ag-85/rest_sleep_rub.webp",
+        "sleep_pout": "/assets/v2/chars/ag-85/rest_sleep_pout.webp",
+        "headpat": "/assets/v2/chars/ag-85/rest_headpat.webp",
+        "happy": "/assets/v2/chars/ag-85/rest_headpat.webp"
+      },
+      "workSprites": {
+        "type_1": "/assets/v2/chars/ag-85/work_type_1.webp",
+        "type_2": "/assets/v2/chars/ag-85/work_type_2.webp",
+        "kb_glance": "/assets/v2/chars/ag-85/work_kb_glance.webp",
+        "stretch": "/assets/v2/chars/ag-85/work_stretch.webp",
+        "headpat": "/assets/v2/chars/ag-85/work_headpat.webp",
+        "mouse": "/assets/v2/chars/ag-85/work_mouse.webp",
+        "think": "/assets/v2/chars/ag-85/work_think.webp",
+        "wait": "/assets/v2/chars/ag-85/work_wait.webp",
+        "done": "/assets/v2/chars/ag-85/work_done.webp",
+        "error": "/assets/v2/chars/ag-85/work_error.webp",
+        "blink": "/assets/v2/chars/ag-85/work_blink.webp"
+      }
+    },
+    {
+      "id": "remote:codex",
+      "slotIndex": 2,
+      "node": "remote",
+      "app": "codex",
+      "displayName": "ChatGPT",
+      "theme": "yellow",
+      "hasCatEars": false,
+      "hasTail": false,
+      "breathHz": 0.28,
+      "workPos": { "x": 0.664, "y": 0.618, "widthPct": 13.8, "heightPct": 28.0 },
+      "restPos": { "x": 0.904, "y": 0.658, "widthPct": 15.0, "heightPct": 33.5 },
+      "laptopPos": { "x": 0.692, "y": 0.612, "openW": 10.6, "closedW": 9.0 },
+      "laptop": {
+        "closed": "/assets/v2/laptops/yellow-closed.webp",
+        "open": "/assets/v2/laptops/yellow-open.webp"
+      },
+      "deskSlotX": 0.675,
+      "restKind": "beanbag",
+      "restSprites": {
+        "pet_1": "/assets/v2/chars/cgpt-85/rest_pet_1.webp",
+        "pet_2": "/assets/v2/chars/cgpt-85/rest_pet_2.webp",
+        "nuzzle": "/assets/v2/chars/cgpt-85/rest_nuzzle.webp",
+        "hug": "/assets/v2/chars/cgpt-85/rest_nuzzle.webp",
+        "show_cat": "/assets/v2/chars/cgpt-85/rest_show_cat.webp",
+        "play": "/assets/v2/chars/cgpt-85/rest_play.webp",
+        "stretch": "/assets/v2/chars/cgpt-85/rest_stretch_yawn.webp",
+        "stretch_yawn": "/assets/v2/chars/cgpt-85/rest_stretch_yawn.webp",
+        "yawn": "/assets/v2/chars/cgpt-85/rest_stretch_yawn.webp",
+        "sleep": "/assets/v2/chars/cgpt-85/rest_sleep_deep.webp",
+        "sleep_deep": "/assets/v2/chars/cgpt-85/rest_sleep_deep.webp",
+        "sleep_twitch": "/assets/v2/chars/cgpt-85/rest_sleep_deep.webp",
+        "sleep_rub": "/assets/v2/chars/cgpt-85/rest_sleep_rub.webp",
+        "sleep_pout": "/assets/v2/chars/cgpt-85/rest_sleep_pout.webp",
+        "headpat": "/assets/v2/chars/cgpt-85/rest_headpat.webp",
+        "happy": "/assets/v2/chars/cgpt-85/rest_show_cat.webp"
+      },
+      "workSprites": {
+        "type_1": "/assets/v2/chars/cgpt-85/work_type_1.webp",
+        "type_2": "/assets/v2/chars/cgpt-85/work_type_2.webp",
+        "kb_glance": "/assets/v2/chars/cgpt-85/work_kb_glance.webp",
+        "stretch": "/assets/v2/chars/cgpt-85/work_stretch.webp",
+        "headpat": "/assets/v2/chars/cgpt-85/work_headpat.webp",
+        "mouse": "/assets/v2/chars/cgpt-85/work_mouse.webp",
+        "think": "/assets/v2/chars/cgpt-85/work_think.webp",
+        "wait": "/assets/v2/chars/cgpt-85/work_wait.webp",
+        "done": "/assets/v2/chars/cgpt-85/work_done.webp",
+        "error": "/assets/v2/chars/cgpt-85/work_error.webp",
+        "blink": "/assets/v2/chars/cgpt-85/work_blink.webp"
+      }
+    }
+  ]
+}

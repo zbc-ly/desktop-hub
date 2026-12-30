@@ -1,14 +1,9 @@
 /**
- * HUD Controller:
- * - Desk retro digital clock + Zen fullscreen clock overlay
- * - Wall chalkboard (date, live weather, Bluetooth audio toggle, USB status, settings)
- * - Redesigned aligned wood-edge Dual-PC Monitor Bar (NO Hz, hairline CPU/RAM bars, auto Day/Night walnut theme)
- * - World-integrated Diegetic Modals:
- *   - Window Weather Calendar
- *   - Sketchbook/Notebook Settings
- *   - Laptop-Screen Device Detail
- *   - Sticky-Note AI Task Detail (touchscreen-friendly tap on NPC status!)
- *   - Red Pushpin Error Alert
+ * V2 Shared Loft HUD Controller:
+ * - Sill retro digital clock + Zen fullscreen focus clock
+ * - Wall chalkboard (date, weather temp, Bluetooth audio toggle, USB status, settings)
+ * - Floating rounded cream/walnut Dual-PC Monitor Strip (NO Hz, strict column alignment)
+ * - Diegetic Modals (Weather Calendar, Notebook Settings, Laptop Device Detail, Work Sticky Note, Red Pin Error)
  */
 import { store } from './store.js';
 
@@ -82,8 +77,7 @@ export function showToast(msg, isError = false) {
 export class LoftHud {
   constructor(actions) {
     this.actions = actions;
-    this.activeModal = null;
-    this.lastDockTone = '';
+    this.lastTone = '';
     this.bindControls();
     this.renderSettingsChoices();
   }
@@ -201,7 +195,6 @@ export class LoftHud {
     if ($('set-quality')) $('set-quality').value = p.fxQuality;
     if ($('set-weather-on')) $('set-weather-on').checked = !!p.weatherEnabled;
     if ($('set-sound-on')) $('set-sound-on').checked = !!p.ambientSound;
-
     document.querySelectorAll('#weather-preview-pills .pill-btn, #weather-modal-pills .pill-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.val === p.weatherPreview);
     });
@@ -217,7 +210,6 @@ export class LoftHud {
         setTimeout(() => { m.hidden = true; }, 180);
       }
     });
-    this.activeModal = null;
   }
 
   openModal(id) {
@@ -228,7 +220,6 @@ export class LoftHud {
     if (el) {
       el.hidden = false;
       requestAnimationFrame(() => el.classList.add('is-open'));
-      this.activeModal = id;
     }
   }
 
@@ -238,34 +229,35 @@ export class LoftHud {
     this.openModal('modal-weather');
   }
 
-  openTaskStickyModal(charInst) {
-    const item = charInst.data || {};
-    const status = item.status || 'idle';
+  openTaskStickyModal(station) {
+    const item = station.data || {};
+    const status = station.bizStatus || 'idle';
     if (status === 'error') {
-      this.openErrorModal(charInst);
+      this.openErrorModal(station);
       return;
     }
     const statusNames = {
-      running: '正在工作中',
+      running: station.bizActivity === 'thinking' ? '思考分析中' : '工位办公中',
       waiting: '等待你确认',
       done: '本轮已完成',
-      offline: '设备或应用未启动',
-      idle: '空闲生活中',
+      offline: '设备或应用离线',
+      idle: '休闲休息中',
     };
     const nowSec = Math.floor(Date.now() / 1000);
     const elapsed = item.startedAt ? Math.max(0, nowSec - item.startedAt) : (item.duration || 0);
-    $('task-modal-title').textContent = `${item.name || charInst.cfg.displayName} · ${item.nodeLabel || ''}`;
+    const shortIp = item.nodeLabel || (station.cfg.node === 'local' ? '.245' : '.85');
+    $('task-modal-title').textContent = `${station.cfg.displayName} ${shortIp}`;
     $('task-modal-body').innerHTML = `
       <div class="sticky-meta">
         <span><b>状态</b> ${statusNames[status] || status}</span>
         <span><b>耗时</b> ${status === 'running' || status === 'done' ? formatDur(elapsed) : '--'}</span>
         <span><b>步数</b> ${item.step ? `第 ${item.step} 步` : '--'}</span>
       </div>
-      <div class="sticky-note-text">${status === 'idle' ? `当前在阁楼里：${charInst.getLifeLabel()}` : (item.detail || '空闲待命')}</div>
-      ${status === 'running' || status === 'done' ? `
+      <div class="sticky-note-text">${status === 'idle' ? `当前状态：${station.getRestDescription()}` : (item.detail || '空闲待命')}</div>
+      ${(status === 'running' || status === 'done') && item.progress ? `
         <div class="sticky-prog">
-          <div class="sticky-pbar"><i style="width:${clampPct(item.progress || (status === 'done' ? 100 : 20))}%"></i></div>
-          <span>${clampPct(item.progress || (status === 'done' ? 100 : 20))}%</span>
+          <div class="sticky-pbar"><i style="width:${clampPct(item.progress)}%"></i></div>
+          <span>${clampPct(item.progress)}%</span>
         </div>
       ` : ''}
     `;
@@ -273,7 +265,7 @@ export class LoftHud {
     if (jump) {
       jump.onclick = () => {
         this.closeModals();
-        this.actions.focusAiApp(charInst.cfg.node, charInst.cfg.app);
+        this.actions.focusAiApp(station.cfg.node, station.cfg.app);
       };
     }
     this.openModal('modal-task');
@@ -313,41 +305,42 @@ export class LoftHud {
     this.openModal('modal-device');
   }
 
-  openErrorModal(charInst) {
-    const item = charInst.data || {};
-    $('error-modal-title').textContent = `${item.name || charInst.cfg.displayName} (${item.nodeLabel || ''}) 任务异常`;
+  openErrorModal(station) {
+    const item = station.data || {};
+    const shortIp = item.nodeLabel || (station.cfg.node === 'local' ? '.245' : '.85');
+    $('error-modal-title').textContent = `${station.cfg.displayName} ${shortIp} 任务异常`;
     $('error-modal-text').textContent = item.detail || '执行过程中发生异常或被中断';
     const jump = $('error-modal-jump');
     if (jump) {
       jump.onclick = () => {
         this.closeModals();
-        this.actions.focusAiApp(charInst.cfg.node, charInst.cfg.app);
+        this.actions.focusAiApp(station.cfg.node, station.cfg.app);
       };
     }
     this.openModal('modal-error');
   }
 
   syncDayNightTheme(dayState) {
-    const dock = $('pc-dock');
-    if (!dock) return;
     const tone = dayState.isLateNight ? 'late' : dayState.isNight ? 'night' : dayState.period === '黄昏' ? 'dusk' : 'day';
-    if (tone !== this.lastDockTone) {
-      this.lastDockTone = tone;
-      dock.dataset.tone = tone;
-      document.documentElement.dataset.tone = tone;
+    if (tone !== this.lastTone) {
+      this.lastTone = tone;
+      const app = $('app');
+      if (app) app.dataset.tone = tone;
+      const dock = $('pc-dock');
+      if (dock) dock.dataset.tone = tone;
     }
   }
 
   updateClock() {
     const d = new Date();
     const hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
-    const hms = hm + ':' + pad(d.getSeconds());
-    const dateStr = (d.getMonth() + 1) + '月' + d.getDate() + '日 星期' + WEEKDAYS.charAt(d.getDay());
-    if ($('desk-clock-hms')) $('desk-clock-hms').textContent = hms;
-    if ($('board-date')) $('board-date').textContent = dateStr;
+    const dateShort = (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    const dateFull = `${dateShort} 星期${WEEKDAYS.charAt(d.getDay())}`;
+    if ($('desk-clock-hm')) $('desk-clock-hm').textContent = hm;
+    if ($('board-date')) $('board-date').textContent = dateShort;
     if ($('zen-hm')) $('zen-hm').textContent = hm;
     if ($('zen-sec')) $('zen-sec').textContent = ':' + pad(d.getSeconds());
-    if ($('zen-date')) $('zen-date').textContent = dateStr;
+    if ($('zen-date')) $('zen-date').textContent = dateFull;
   }
 
   updateConnection(state) {
@@ -391,6 +384,11 @@ export class LoftHud {
     const activeCond = store.getActiveWeatherCondition();
     const labelMap = Object.fromEntries(WEATHER_CHOICES);
     const activeLabel = labelMap[activeCond] || w.conditionLabel || '晴朗';
+    const iconMap = {
+      clear: '☀', cloudy: '☁', rain_light: '🌧', rain_heavy: '⛈',
+      thunder: '⚡', snow: '❄', fog: '🌫', wind: '💨',
+    };
+    const ico = iconMap[activeCond] || '☀';
     if ($('weather-city-input') && document.activeElement !== $('weather-city-input')) {
       $('weather-city-input').value = w.city || '北京';
     }
@@ -412,8 +410,8 @@ export class LoftHud {
         : '<div class="w-empty">暂无多日预报</div>';
     }
     if ($('board-weather-mini')) {
-      const tempShort = w.temp !== null && w.temp !== undefined ? ` ${Math.round(w.temp)}°` : '';
-      $('board-weather-mini').textContent = `${w.city || '北京'} · ${activeLabel}${tempShort}`;
+      const tempShort = w.temp !== null && w.temp !== undefined ? `${Math.round(w.temp)}°C` : activeLabel;
+      $('board-weather-mini').textContent = `${ico} ${tempShort}`;
     }
   }
 
@@ -428,10 +426,8 @@ export class LoftHud {
       $(prefix + '-tok').textContent = '--';
       $(prefix + '-cpu').textContent = '--%';
       $(prefix + '-cpu-sub').textContent = '离线';
-      $(prefix + '-cpu-bar').style.width = '0%';
       $(prefix + '-ram').textContent = '--%';
       $(prefix + '-ram-sub').textContent = '--';
-      $(prefix + '-ram-bar').style.width = '0%';
       $(prefix + '-boot').textContent = '--:--';
       $(prefix + '-net').textContent = '↓--';
       $(prefix + '-disk').textContent = 'W--';
@@ -454,9 +450,6 @@ export class LoftHud {
     const cpuEl = $(prefix + '-cpu');
     cpuEl.textContent = cpu + '%';
     cpuEl.dataset.level = cpuLevel;
-    const cpuBar = $(prefix + '-cpu-bar');
-    cpuBar.style.width = cpu + '%';
-    cpuBar.dataset.level = cpuLevel;
     const freq = data.cpuFreq ? (data.cpuFreq / 1000).toFixed(1) + 'GHz' : '--GHz';
     const cores = data.cpuCores ? data.cpuCores + 'T' : '--';
     $(prefix + '-cpu-sub').textContent = `${freq} ${cores}`;
@@ -466,15 +459,12 @@ export class LoftHud {
     const ramEl = $(prefix + '-ram');
     ramEl.textContent = ramPct + '%';
     ramEl.dataset.level = ramLevel;
-    const ramBar = $(prefix + '-ram-bar');
-    ramBar.style.width = ramPct + '%';
-    ramBar.dataset.level = ramLevel;
     $(prefix + '-ram-sub').textContent = data.ram
       ? `${formatGB(data.ram.used)}/${Math.round(data.ram.total / 1073741824)}G`
       : '--';
 
     $(prefix + '-boot').textContent = data.bootTime || '--:--';
     $(prefix + '-net').textContent = `↓${formatRate(data.netDown)}`;
-    $(prefix + '-disk').textContent = `W${formatRate(data.diskWrite)}`;
+    $(prefix + '-disk').textContent = `W ${formatRate(data.diskWrite)}`;
   }
 }

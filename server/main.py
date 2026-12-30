@@ -109,7 +109,7 @@ def _build_ai_cards(local_data, remote_data):
     )
 
     cards = [local_ag]
-    for app_id, title in (('antigravity', 'Antigravity'), ('codex', 'Codex')):
+    for app_id, title in (('antigravity', 'Antigravity'), ('codex', 'ChatGPT')):
         if remote_online:
             item = dict((remote_data.get('ai') or {}).get(app_id) or {})
             item.setdefault('status', 'idle')

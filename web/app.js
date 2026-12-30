@@ -1,12 +1,14 @@
 /**
- * Desktop Hub · Sunlit Loft AI Studio (Refactored Motion, NPC HUD, Tactile Drag & Perf).
- * Preserves 100% of existing WebSocket, AI focus/ack, desktop toggle, weather & Bluetooth audio bridge APIs.
+ * Desktop Hub · Shared Sunlit Office Loft V2 Controller.
+ * - 3 Fixed Workstations + 3 Independent Leisure Zones (all 8 Work/Rest combinations).
+ * - Preserves 100% of existing WebSocket, AI focus/ack, desktop toggle, weather & Bluetooth audio bridge APIs.
  */
 import { store } from './js/store.js';
 import { getCurrentHour, sampleDayNight } from './js/time-system.js';
 import { OutdoorWeatherRenderer } from './js/weather-system.js';
-import { IndoorAtmosphere, CalicoCat } from './js/room-scene.js';
-import { LoftCharacter, updateNpcHudLayout } from './js/character-fsm.js';
+import { IndoorAtmosphere, BeanbagCat } from './js/room-scene.js';
+import { StationAgent } from './js/station-fsm.js';
+import { LoftSocialDirector } from './js/social-director.js';
 import { LoftHud, showToast } from './js/ui-hud.js';
 import { AmbientSound } from './js/ambient-audio.js';
 
@@ -14,15 +16,14 @@ let ws = null;
 let lastBeat = 0;
 let reconnectTimer = null;
 let prevAiStatus = {};
-let characters = [];
+let stations = [];
+let social = null;
 let cat = null;
 let outdoor = null;
 let indoor = null;
 let hud = null;
 let ambient = new AmbientSound();
 let stageEl = null;
-let glowEl = null;
-let stageSize = { width: 1600, height: 576 };
 
 function triggerVibrate() {
   try {
@@ -86,7 +87,6 @@ function setWeatherCity(city) {
     .catch((err) => showToast(err.message || '更新城市失败', true));
 }
 
-// Native Android WebView Bluetooth audio bridge compatibility
 window.__onHubAudioState = function (st) {
   const prevErr = store.audio.error;
   if (st) store.audio = { ...store.audio, ...st };
@@ -127,30 +127,23 @@ function toggleAudioBridge() {
   }
 }
 
-function highlightFurnitureZone(zone) {
-  if (!glowEl) return;
-  if (!zone || !zone.highlight) {
-    glowEl.hidden = true;
-    return;
-  }
-  const h = zone.highlight;
-  glowEl.style.left = (h.x * 100).toFixed(2) + '%';
-  glowEl.style.top = (h.y * 100).toFixed(2) + '%';
-  glowEl.style.width = (h.w * 100).toFixed(2) + '%';
-  glowEl.style.height = (h.h * 100).toFixed(2) + '%';
-  glowEl.dataset.label = zone.label || '';
-  glowEl.hidden = false;
+function syncBeanbagCatVisibility() {
+  if (!cat || stations.length < 3) return;
+  // Show standalone calico cat curled on the orange beanbag ONLY when ChatGPT .85 is working at her yellow desk!
+  const cgpt = stations[2];
+  cat.setVisible(cgpt.location === 'work');
 }
 
 function handleSnapshot(data) {
   store.local = data.local || data;
   store.remote = data.remote || null;
-  store.aiCards = data.aiCards || [];
-
   hud.updatePcRow('local', store.local);
   hud.updatePcRow('remote', store.remote);
 
-  for (let i = 0; i < characters.length; i++) {
+  if (window.__loftPreviewLock) return;
+  store.aiCards = data.aiCards || [];
+
+  for (let i = 0; i < stations.length; i++) {
     const item = store.aiCards[i];
     if (!item) continue;
     const key = item.key || String(i);
@@ -159,8 +152,9 @@ function handleSnapshot(data) {
       triggerVibrate();
     }
     prevAiStatus[key] = item.status;
-    characters[i].applyBusinessData(item);
+    stations[i].applyBusinessData(item);
   }
+  syncBeanbagCatVisibility();
 }
 
 function scheduleReconnect() {
@@ -211,23 +205,13 @@ function connectWs() {
 
 async function boot() {
   stageEl = document.getElementById('loft-stage');
-  glowEl = document.getElementById('furniture-glow');
   const outdoorCanvas = document.getElementById('layer-outdoor');
   const indoorCanvas = document.getElementById('layer-lighting');
   const charLayer = document.getElementById('layer-characters');
-  const hudLayer = document.getElementById('layer-bubbles');
+  const laptopLayer = document.getElementById('layer-laptops');
+  const fxLayer = document.getElementById('layer-fx');
 
-  const manifest = await fetch('/assets/manifest.json').then((r) => r.json());
-
-  const refreshStageSize = () => {
-    const r = stageEl.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) {
-      stageSize = { width: r.width, height: r.height };
-      outdoor?.resize(r.width, r.height);
-      indoor?.resize(r.width, r.height);
-      for (const ch of characters) ch.commitTransform(false);
-    }
-  };
+  const manifest = await fetch('/assets/v2/manifest.json').then((r) => r.json());
 
   hud = new LoftHud({
     focusAiApp,
@@ -238,63 +222,63 @@ async function boot() {
 
   outdoor = new OutdoorWeatherRenderer(outdoorCanvas);
   indoor = new IndoorAtmosphere(indoorCanvas);
-  refreshStageSize();
 
-  // Living Calico Cat
+  const onResize = () => {
+    const r = stageEl.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      outdoor.resize(r.width, r.height);
+      indoor.resize(r.width, r.height);
+      for (const st of stations) st.syncCanvasSize();
+    }
+  };
+  onResize();
+  window.addEventListener('resize', onResize);
+
+  // Cross-character social & environmental director
+  social = new LoftSocialDirector();
+
+  // Standalone Beanbag Calico Cat (visible whenever ChatGPT .85 goes to work at her desk!)
   const catEl = document.getElementById('loft-cat');
-  cat = new CalicoCat(catEl, manifest.room.cat.sprites);
+  cat = new BeanbagCat(catEl, manifest.room.cat.sprites, {
+    onActivity: (isUserPoke) => social.onCatActivity(isUserPoke),
+  });
   catEl.addEventListener('click', (e) => {
     e.stopPropagation();
-    cat.poke(characters);
+    cat.poke();
   });
 
-  // 3 Independent AI Characters
-  characters = manifest.characters.map((cfg) => new LoftCharacter(
+  // 3 Fixed Workstation / Leisure Agents
+  stations = manifest.stations.map((cfg) => new StationAgent(
     cfg,
-    charLayer,
+    { charLayer, laptopLayer, fxLayer },
     {
-      hudLayer,
-      getStageRect: () => stageEl.getBoundingClientRect(),
-      getStageSize: () => stageSize,
-      highlightZone: highlightFurnitureZone,
-      onCharClick: (ch) => {
-        if (ch.bizStatus === 'error') {
-          hud.openErrorModal(ch);
-        } else {
-          focusAiApp(ch.cfg.node, ch.cfg.app);
-        }
+      social,
+      onCharClick: (st) => {
+        if (st.bizStatus === 'error') hud.openErrorModal(st);
+        else focusAiApp(st.cfg.node, st.cfg.app);
       },
-      onHudClick: (ch) => {
-        hud.openTaskStickyModal(ch);
-      },
+      onStatusClick: (st) => hud.openTaskStickyModal(st),
+      onLaptopClick: (node) => hud.openDeviceModal(node),
+      onLocationChanged: () => syncBeanbagCatVisibility(),
     },
   ));
+  social.attach(stations, cat);
+  syncBeanbagCatVisibility();
 
-  // Interactive Room Furniture Hotspots
+  // Interactive Room Hotspots
   document.getElementById('hs-window')?.addEventListener('click', () => hud.openWeatherModal());
-  document.getElementById('hs-pc-local')?.addEventListener('click', () => hud.openDeviceModal('local'));
-  document.getElementById('hs-pc-remote')?.addEventListener('click', () => hud.openDeviceModal('remote'));
-  document.getElementById('hs-lantern')?.addEventListener('click', (e) => {
+  document.getElementById('hs-window-left')?.addEventListener('click', () => hud.openWeatherModal());
+  const toggleLamp = (e) => {
     e.stopPropagation();
     const hour = getCurrentHour(store.prefs.timePreview);
     const day = sampleDayNight(hour, store.getActiveWeatherCondition());
-    const currentlyOn = store.prefs.lampMode === 'on' || (store.prefs.lampMode === 'auto' && day.lampAuto > 0.35);
+    const currentlyOn = store.prefs.lampMode === 'on' || (store.prefs.lampMode === 'auto' && day.lampAuto > 0.30);
     const nextMode = currentlyOn ? 'off' : 'on';
     store.savePrefs({ lampMode: nextMode });
-    showToast(nextMode === 'on' ? '🏮 已点亮复古提灯' : '🏮 已关闭复古提灯', false);
-  });
-
-  // Pointer tracking for hover head-turning (desktop mouse)
-  stageEl.addEventListener('pointermove', (ev) => {
-    if (ev.pointerType === 'touch') return;
-    const r = stageEl.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) {
-      store.pointer.x = (ev.clientX - r.left) / r.width;
-      store.pointer.y = (ev.clientY - r.top) / r.height;
-      store.pointer.active = true;
-    }
-  });
-  stageEl.addEventListener('pointerleave', () => { store.pointer.active = false; });
+    showToast(nextMode === 'on' ? '💡 已打开阁楼暖灯' : '💡 已关闭阁楼暖灯', false);
+  };
+  document.getElementById('hs-floor-lamp')?.addEventListener('click', toggleLamp);
+  document.getElementById('hs-mini-lamp')?.addEventListener('click', toggleLamp);
 
   if (window.DesktopHubAudio && typeof window.DesktopHubAudio.getState === 'function') {
     try {
@@ -311,9 +295,73 @@ async function boot() {
     }
   });
 
-  window.addEventListener('resize', refreshStageSize);
+  // Safe local preview hook for automated multi-state verification (127.0.0.1 only)
+  const params = new URLSearchParams(location.search);
+  const demoPreset = params.get('demo');
+  if (demoPreset) {
+    window.__loftPreviewLock = true;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const presets = {
+      all_rest: [
+        { status: 'idle', activity: 'idle', nodeLabel: '.245', detail: '空闲待命' },
+        { status: 'idle', activity: 'idle', nodeLabel: '.85', detail: '空闲待命' },
+        { status: 'idle', activity: 'idle', nodeLabel: '.85', detail: '空闲待命' },
+      ],
+      all_sleep: [
+        { status: 'idle', activity: 'idle', nodeLabel: '.245', detail: '深度休息中', forceRestMode: 'sleep' },
+        { status: 'idle', activity: 'idle', nodeLabel: '.85', detail: '深度休息中', forceRestMode: 'sleep' },
+        { status: 'idle', activity: 'idle', nodeLabel: '.85', detail: '深度休息中', forceRestMode: 'sleep' },
+      ],
+      all_work: [
+        { status: 'running', activity: 'executing', nodeLabel: '.245', startedAt: nowSec - 32, step: 4, progress: 64, detail: '执行命令 · 第 4 步' },
+        { status: 'running', activity: 'thinking', nodeLabel: '.85', startedAt: nowSec - 1105, step: 8, progress: 78, detail: '思考与规划 · 第 8 步' },
+        { status: 'running', activity: 'sprinting', nodeLabel: '.85', startedAt: nowSec - 790, step: 12, progress: 88, detail: '修改代码 · 第 12 步' },
+      ],
+      one_work: [
+        { status: 'running', activity: 'executing', nodeLabel: '.245', startedAt: nowSec - 32, step: 3, progress: 55, detail: '编辑代码 · 第 3 步' },
+        { status: 'idle', activity: 'idle', nodeLabel: '.85', detail: '空闲待命' },
+        { status: 'idle', activity: 'idle', nodeLabel: '.85', detail: '空闲待命' },
+      ],
+      two_work: [
+        { status: 'running', activity: 'executing', nodeLabel: '.245', startedAt: nowSec - 95, step: 5, progress: 72, detail: '执行命令 · 第 5 步' },
+        { status: 'idle', activity: 'idle', nodeLabel: '.85', detail: '空闲待命' },
+        { status: 'running', activity: 'thinking', nodeLabel: '.85', startedAt: nowSec - 48, step: 2, progress: 40, detail: '深度思考 · 第 2 步' },
+      ],
+      wait_err: [
+        { status: 'waiting', activity: 'waiting', nodeLabel: '.245', duration: 24, step: 3, progress: 60, detail: '等待用户确认方案' },
+        { status: 'running', activity: 'executing', nodeLabel: '.85', startedAt: nowSec - 62, step: 6, progress: 75, detail: '执行命令 · 第 6 步' },
+        { status: 'error', activity: 'error', nodeLabel: '.85', duration: 15, step: 2, progress: 100, detail: '任务异常：命令返回非零退出码' },
+      ],
+    };
+    const items = presets[demoPreset];
+    const demoTime = params.get('time');
+    if (demoTime !== null) store.prefs.timePreview = Number(demoTime);
+    const demoWeather = params.get('weather');
+    if (demoWeather) store.prefs.weatherPreview = demoWeather;
 
-  // Split-cadence animation loop (30fps characters, 15fps outdoor weather, 10fps indoor lighting)
+    // Immediately sync theme & initial animation frame (zero mid-transition blur!)
+    const initWeather = store.getActiveWeatherCondition();
+    const initDay = sampleDayNight(getCurrentHour(store.prefs.timePreview), initWeather);
+    const dockEl = document.getElementById('pc-dock');
+    if (dockEl) dockEl.style.transition = 'none';
+    hud.syncDayNightTheme(initDay);
+    if (items) {
+      items.forEach((it, idx) => {
+        stations[idx].applyBusinessData(it);
+        if (it.forceRestMode) {
+          stations[idx].restMode = it.forceRestMode;
+          stations[idx].restTimer = 999;
+        }
+        const wantLoc = (it.status === 'running' || it.status === 'waiting' || it.status === 'error' || it.status === 'done') ? 'work' : 'rest';
+        stations[idx].triggerTransition(wantLoc, true);
+        stations[idx].update(0.05, { dayState: initDay, weatherCond: initWeather });
+      });
+      syncBeanbagCatVisibility();
+    }
+    if (dockEl) requestAnimationFrame(() => { dockEl.style.transition = ''; });
+  }
+
+  // Split-cadence 30 / 15 / 10 FPS animation scheduler
   let lastTs = performance.now();
   let accum = 0;
   let outdoorAccum = 1;
@@ -340,7 +388,7 @@ async function boot() {
     const dayState = sampleDayNight(hour, weatherCond);
     hud.syncDayNightTheme(dayState);
 
-    // Outdoor weather canvas runs at ~15 FPS (or 30 FPS on high) to spare Redmi 9A GPU
+    // Outdoor sky & weather canvas (15 FPS standard, 30 FPS high)
     const outInterval = store.prefs.fxQuality === 'high' ? 0.033 : 0.066;
     outdoorAccum += dt;
     if (outdoorAccum >= outInterval) {
@@ -354,29 +402,23 @@ async function boot() {
       ? false
       : dayState.lampAuto > 0.22;
     const lampStrength = store.prefs.lampMode === 'on' ? 1.0 : store.prefs.lampMode === 'off' ? 0.0 : dayState.lampAuto;
-    document.getElementById('hs-lantern')?.classList.toggle('is-lit', lampOn);
+    document.getElementById('hs-floor-lamp')?.classList.toggle('is-lit', lampOn);
+    document.getElementById('hs-mini-lamp')?.classList.toggle('is-lit', lampOn);
 
-    // Characters & cat always update at full configured FPS (30fps smooth!)
+    // 3 fixed stations + beanbag cat + cross-character environmental reactions
+    const ctx = { dayState, weatherCond };
+    for (const st of stations) st.update(dt, ctx);
     cat.update(dt, dayState);
-    const charCtx = { dayState, weatherCond, peers: characters, pointer: store.pointer };
-    for (const ch of characters) {
-      ch.update(dt, charCtx);
-    }
-    updateNpcHudLayout(characters, dt, stageSize);
+    social.updateEnvironment(weatherCond, lastOutFx.lightningFlash || 0);
 
-    // Indoor lighting / sunbeam / steam / dust canvas updates at ~10 FPS (or on lightning)
+    // Indoor lighting canvas (10 FPS)
     indoorAccum += dt;
     if (indoorAccum >= 0.095 || lastOutFx.lightningFlash > 0.05) {
-      const localSt = store.local?.online ? (store.aiCards[0]?.status || 'idle') : 'offline';
-      const remoteSt = store.remote?.online
-        ? ((store.aiCards[1]?.status === 'running' || store.aiCards[2]?.status === 'running') ? 'running' : 'idle')
-        : 'offline';
       indoor.updateAndDraw(indoorAccum, {
         day: dayState,
         lampOn,
         lampStrength,
-        localStatus: localSt,
-        remoteStatus: remoteSt,
+        stations,
         lightningFlash: lastOutFx.lightningFlash,
         quality: store.prefs.fxQuality,
       });
@@ -388,12 +430,8 @@ async function boot() {
   hud.updateClock();
   setInterval(() => {
     hud.updateClock();
-    if (ws && ws.readyState === 1 && Date.now() - lastBeat > 8000) {
-      ws.close();
-    }
-    for (let i = 0; i < characters.length; i++) {
-      if (store.aiCards[i]) characters[i].updateNpcHud(store.aiCards[i]);
-    }
+    if (ws && ws.readyState === 1 && Date.now() - lastBeat > 8000) ws.close();
+    for (const st of stations) st.updateDeskEdge();
   }, 1000);
 
   fetchWeather(false);

@@ -17,72 +17,78 @@ export class OutdoorWeatherRenderer {
     this.time = 0;
 
     // Persistent pools (zero per-frame allocations for steady Redmi 9A RAM)
-    this.stars = Array.from({ length: 48 }, () => ({
+    this.stars = Array.from({ length: 56 }, () => ({
       x: Math.random(),
-      y: Math.random() * 0.62,
+      y: Math.random() * 0.36,
       r: rand(0.7, 1.8),
       phase: rand(0, Math.PI * 2),
       speed: rand(1.1, 2.8),
     }));
 
     this.clouds = Array.from({ length: 7 }, (_, i) => ({
-      x: (i / 7) + rand(-0.08, 0.08),
-      y: rand(0.10, 0.48),
-      scale: rand(0.7, 1.35),
-      speed: rand(0.005, 0.014),
+      x: (i / 7) + rand(-0.06, 0.06),
+      y: rand(0.05, 0.21),
+      scale: rand(0.65, 1.15),
+      speed: rand(0.004, 0.011),
     }));
 
     this.rain = Array.from({ length: 95 }, () => ({
       x: Math.random(),
-      y: Math.random(),
-      len: rand(12, 26),
+      y: Math.random() * 0.45,
+      len: rand(12, 24),
       speed: rand(0.75, 1.35),
       layer: Math.random(),
     }));
 
     this.droplets = Array.from({ length: 28 }, () => ({
-      x: rand(0.28, 0.85),
-      y: rand(0.08, 0.60),
+      x: rand(0.02, 0.78),
+      y: rand(0.04, 0.38),
       r: rand(1.4, 3.0),
       vy: rand(0.004, 0.018),
       wobble: rand(0, Math.PI * 2),
     }));
 
-    this.snow = Array.from({ length: 80 }, () => ({
+    this.snow = Array.from({ length: 85 }, () => ({
       x: Math.random(),
-      y: Math.random(),
+      y: Math.random() * 0.45,
       r: rand(1.2, 3.4),
-      vy: rand(0.055, 0.14),
+      vy: rand(0.045, 0.12),
       drift: rand(0.5, 1.8),
       phase: rand(0, Math.PI * 2),
     }));
 
     this.birds = [
-      { active: false, x: -0.1, y: 0.25, speed: 0.06, wing: 0 },
-      { active: false, x: -0.15, y: 0.29, speed: 0.055, wing: 1.4 },
+      { active: false, x: -0.1, y: 0.14, speed: 0.06, wing: 0 },
+      { active: false, x: -0.15, y: 0.17, speed: 0.055, wing: 1.4 },
     ];
     this.birdCooldown = 6;
 
-    this.meteor = { active: false, x: 0.7, y: 0.1, vx: -0.55, vy: 0.28, life: 0 };
+    this.meteor = { active: false, x: 0.7, y: 0.08, vx: -0.55, vy: 0.24, life: 0 };
     this.meteorCooldown = 14;
 
     this.lightningFlash = 0;
     this.lightningCooldown = 5;
     this.snowAccum = 0; // 0..1 gradual snow buildup on sill
 
-    this.cityBlocks = Array.from({ length: 22 }, (_, i) => ({
-      x: 0.28 + (i / 22) * 0.58,
-      w: rand(0.018, 0.036),
-      h: rand(0.05, 0.15),
+    this.cityBlocks = Array.from({ length: 24 }, (_, i) => ({
+      x: 0.24 + (i / 24) * 0.54,
+      w: rand(0.016, 0.032),
+      h: rand(0.035, 0.095),
       windows: Array.from({ length: 6 }, () => Math.random() > 0.38),
     }));
 
+    // Lush sunlit garden treeline visible across BOTH left windows (y~0.34) and center open window (y~0.265)!
     this.treeCanopies = [
-      { x: 0.34, y: 0.62, r: 0.085, phase: 0.2 },
-      { x: 0.43, y: 0.64, r: 0.075, phase: 1.4 },
-      { x: 0.54, y: 0.63, r: 0.09, phase: 2.6 },
-      { x: 0.67, y: 0.62, r: 0.095, phase: 3.9 },
-      { x: 0.78, y: 0.61, r: 0.085, phase: 5.1 },
+      { x: 0.04, y: 0.35, r: 0.065, phase: 0.3 },
+      { x: 0.11, y: 0.34, r: 0.070, phase: 1.1 },
+      { x: 0.18, y: 0.35, r: 0.068, phase: 2.2 },
+      { x: 0.28, y: 0.29, r: 0.058, phase: 0.6 },
+      { x: 0.35, y: 0.275, r: 0.062, phase: 1.5 },
+      { x: 0.43, y: 0.285, r: 0.056, phase: 2.4 },
+      { x: 0.51, y: 0.275, r: 0.064, phase: 3.3 },
+      { x: 0.59, y: 0.280, r: 0.060, phase: 4.1 },
+      { x: 0.68, y: 0.275, r: 0.066, phase: 4.9 },
+      { x: 0.76, y: 0.29, r: 0.058, phase: 5.5 },
     ];
   }
 
@@ -310,40 +316,47 @@ export class OutdoorWeatherRenderer {
       ctx.stroke();
     }
 
-    // 6. Distant City Skyline + Outdoor Swaying Trees (L3)
-    const horizonY = h * 0.62;
-    const cityTone = day.isNight ? 'rgba(18,26,48,0.86)' : day.period === '黄昏' ? 'rgba(96,68,88,0.55)' : 'rgba(128,158,196,0.34)';
+    // 6. Distant City Skyline + Sunlit Lush Outdoor Garden Trees (L3, aligned to V2 sill y=0.28)
+    const horizonY = h * 0.295;
+    const cityTone = day.isNight ? 'rgba(18,28,54,0.88)' : day.period === '黄昏' ? 'rgba(116,78,94,0.48)' : 'rgba(142,174,212,0.28)';
     ctx.fillStyle = cityTone;
     for (const blk of this.cityBlocks) {
       const bx = blk.x * w;
       const bw = blk.w * w;
       const bh = blk.h * h;
-      ctx.fillRect(bx, horizonY - bh, bw, bh + 18);
+      ctx.fillRect(bx, horizonY - bh, bw, bh + h * 0.16);
       if (day.cityLights > 0.12) {
-        ctx.fillStyle = `rgba(255,222,148,${(day.cityLights * 0.78).toFixed(2)})`;
+        ctx.fillStyle = `rgba(255,222,148,${(day.cityLights * 0.85).toFixed(2)})`;
         for (let wi = 0; wi < blk.windows.length; wi++) {
           if (!blk.windows[wi]) continue;
           const wx = bx + 3 + (wi % 2) * (bw * 0.42);
-          const wy = horizonY - bh + 5 + Math.floor(wi / 2) * 8;
-          if (wy < horizonY - 4) ctx.fillRect(wx, wy, 2.5, 3);
+          const wy = horizonY - bh + 4 + Math.floor(wi / 2) * 6;
+          if (wy < horizonY - 3) ctx.fillRect(wx, wy, 2.5, 3);
         }
         ctx.fillStyle = cityTone;
       }
     }
 
-    // Outdoor tree silhouettes swaying with real wind
+    // Lush sunlit multi-tone tree canopies swaying with real wind
     const wind = this.getWindStrength(condition);
-    const treeColor = day.isNight ? 'rgba(20,38,44,0.88)' : day.period === '黄昏' ? 'rgba(72,78,56,0.75)' : 'rgba(92,150,94,0.68)';
-    ctx.fillStyle = treeColor;
+    const treeDark = day.isNight ? 'rgba(18,36,46,0.94)' : day.period === '黄昏' ? 'rgba(78,76,48,0.88)' : 'rgba(84,148,74,0.92)';
+    const treeLight = day.isNight ? 'rgba(32,58,72,0.85)' : day.period === '黄昏' ? 'rgba(184,132,68,0.85)' : 'rgba(154,202,94,0.90)';
     for (const tr of this.treeCanopies) {
-      const sway = Math.sin(this.time * (1.2 + wind * 2.4) + tr.phase) * (2.5 + wind * 10);
+      const sway = Math.sin(this.time * (1.2 + wind * 2.4) + tr.phase) * (1.8 + wind * 8);
       const tx = tr.x * w + sway;
       const ty = tr.y * h;
       const r = tr.r * w;
+      ctx.fillStyle = treeDark;
       ctx.beginPath();
-      ctx.arc(tx, ty, r * 0.6, 0, Math.PI * 2);
-      ctx.arc(tx - r * 0.4, ty + 6, r * 0.48, 0, Math.PI * 2);
-      ctx.arc(tx + r * 0.42, ty + 5, r * 0.45, 0, Math.PI * 2);
+      ctx.arc(tx, ty + 4, r * 0.62, 0, Math.PI * 2);
+      ctx.arc(tx - r * 0.44, ty + 9, r * 0.50, 0, Math.PI * 2);
+      ctx.arc(tx + r * 0.44, ty + 8, r * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      // Sunlit / snow-dusted upper crown highlight
+      ctx.fillStyle = condition === 'snow' ? 'rgba(242,248,255,0.86)' : treeLight;
+      ctx.beginPath();
+      ctx.arc(tx - r * 0.10, ty - 2, r * 0.42, 0, Math.PI * 2);
+      ctx.arc(tx + r * 0.28, ty + 1, r * 0.30, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -397,9 +410,10 @@ export class OutdoorWeatherRenderer {
         }
       }
       if (this.snowAccum > 0.01) {
-        const sh = this.snowAccum * 11;
-        ctx.fillStyle = `rgba(248,252,255,${(0.85 * this.snowAccum).toFixed(2)})`;
-        ctx.fillRect(w * 0.34, h * 0.56 - sh, w * 0.52, sh + 12);
+        const sh = this.snowAccum * 10;
+        ctx.fillStyle = `rgba(248,252,255,${(0.90 * this.snowAccum).toFixed(2)})`;
+        ctx.fillRect(w * 0.30, h * 0.275 - sh, w * 0.42, sh + 10);
+        ctx.fillRect(0, h * 0.405 - sh, w * 0.22, sh + 10);
       }
     }
 

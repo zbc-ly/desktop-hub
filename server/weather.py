@@ -8,7 +8,7 @@ import urllib.request
 
 log = logging.getLogger('desktop_hub.weather')
 
-CACHE_TTL = 1200.0  # 20 minutes
+CACHE_TTL = 2700.0  # 45 minutes to avoid shared-IP rate limiting
 REQUEST_TIMEOUT = 6.0
 DEFAULT_CITY = '北京'
 
@@ -183,6 +183,67 @@ def fetch_open_meteo(city_name):
     }
 
 
+def _map_wttr_code(code, wind_kmh=0.0):
+    try:
+        c = int(code)
+    except (TypeError, ValueError):
+        c = 113
+    if c in (200, 386, 389, 392, 395):
+        return 'thunder'
+    if c in (179, 182, 185, 227, 230, 323, 326, 329, 332, 335, 338, 368, 371, 374, 377):
+        return 'snow'
+    if c in (302, 305, 308, 356, 359):
+        return 'rain_heavy'
+    if c in (176, 263, 266, 281, 284, 293, 296, 299, 311, 314, 317, 320, 353, 362, 365):
+        return 'rain_light'
+    if c in (143, 248, 260):
+        return 'fog'
+    if float(wind_kmh or 0.0) >= 32.0:
+        return 'wind'
+    if c in (116, 119, 122):
+        return 'cloudy'
+    return 'clear'
+
+
+def fetch_wttr_backup(city_name):
+    """Backup zero-key weather source when Open-Meteo returns 429 on shared office IPs."""
+    lat, lon, display_name = resolve_city(city_name)
+    url = f'https://wttr.in/{lat:.2f},{lon:.2f}?format=j1'
+    data = _http_get_json(url, timeout=6.0)
+    cur = (data.get('current_condition') or [{}])[0]
+    wind = float(cur.get('windspeedKmph', 0.0))
+    cond = _map_wttr_code(cur.get('weatherCode', 113), wind)
+    daily = []
+    for day in (data.get('weather') or [])[:3]:
+        hourly = day.get('hourly') or [{}]
+        mid = hourly[len(hourly) // 2] if hourly else {}
+        dc = _map_wttr_code(mid.get('weatherCode', 113), 0.0)
+        daily.append({
+            'date': str(day.get('date', '')),
+            'condition': dc,
+            'label': CONDITION_LABELS.get(dc, '晴朗'),
+            'max': round(float(day.get('maxtempC', 0)), 1),
+            'min': round(float(day.get('mintempC', 0)), 1),
+        })
+    return {
+        'ok': True,
+        'city': display_name,
+        'lat': round(lat, 4),
+        'lon': round(lon, 4),
+        'wmoCode': int(cur.get('weatherCode', 113)),
+        'condition': cond,
+        'conditionLabel': CONDITION_LABELS.get(cond, '晴朗'),
+        'temp': round(float(cur.get('temp_C', 20.0)), 1),
+        'feelsLike': round(float(cur.get('FeelsLikeC', cur.get('temp_C', 20.0))), 1),
+        'humidity': int(round(float(cur.get('humidity', 45)))),
+        'windKmh': round(wind, 1),
+        'daily': daily,
+        'updatedAt': int(time.time()),
+        'source': 'wttr.in',
+        'error': '',
+    }
+
+
 def _fallback_payload(city_name, error=''):
     return {
         'ok': True,
@@ -234,19 +295,24 @@ class WeatherService:
 
         try:
             fresh = fetch_open_meteo(city)
-            with self._lock:
-                if self._city == city:
-                    self._cache = fresh
-                    self._cached_at = time.monotonic()
-            return dict(fresh)
         except Exception as exc:
-            log.warning('Weather fetch failed for %s: %s', city, exc)
-            with self._lock:
-                if self._cache and self._cache.get('city') == city:
-                    stale = dict(self._cache)
-                    stale['error'] = '网络暂不可用，显示缓存天气'
-                    return stale
-            return _fallback_payload(city, error='天气服务暂不可用')
+            log.warning('Open-Meteo failed for %s (%s), trying wttr.in backup', city, exc)
+            try:
+                fresh = fetch_wttr_backup(city)
+            except Exception as exc2:
+                log.warning('Backup weather failed for %s: %s', city, exc2)
+                with self._lock:
+                    if self._cache and self._cache.get('city') == city:
+                        stale = dict(self._cache)
+                        stale['error'] = '网络暂不可用，显示缓存天气'
+                        return stale
+                return _fallback_payload(city, error='天气服务暂不可用')
+
+        with self._lock:
+            if self._city == city:
+                self._cache = fresh
+                self._cached_at = time.monotonic()
+        return dict(fresh)
 
 
 service = WeatherService(city=DEFAULT_CITY)

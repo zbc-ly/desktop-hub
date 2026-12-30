@@ -358,8 +358,20 @@ class OfficeHubTest(unittest.TestCase):
 
         calls.clear()
         self.assertTrue(guard.sleep_phone())
-        self.assertIn(['-s', '9a01', 'shell', 'am', 'force-stop', 'local.desktophub.office'], calls)
-        self.assertIn(['-s', '9a01', 'shell', 'input', 'keyevent', 'KEYCODE_SLEEP'], calls)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][:3], ['-s', '9a01', 'shell'])
+        self.assertIn('input keyevent 223', calls[0][3])
+        self.assertIn('am force-stop local.desktophub.office', calls[0][3])
+
+        # While PC is locked/sleeping, background sync_once must NOT re-wake the phone
+        calls.clear()
+        guard.sync_once()
+        self.assertFalse(any('KEYCODE_WAKEUP' in a for a in calls))
+
+        # Unlock/resume reconnect clears sleeping state and wakes phone
+        calls.clear()
+        guard.reconnect(open_browser=True)
+        self.assertTrue(any('KEYCODE_WAKEUP' in a for a in calls))
 
 
 if __name__ == '__main__':

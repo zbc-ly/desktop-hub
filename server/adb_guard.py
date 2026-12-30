@@ -74,6 +74,7 @@ class AdbGuard:
         self._stop = threading.Event()
         self._thread = None
         self._last_verify = 0.0
+        self._sleeping = False
         self._state = {
             'status': 'disconnected',
             'serial': '',
@@ -172,7 +173,12 @@ class AdbGuard:
             now = time.monotonic()
 
             try:
+                if self._sleeping and not force_open:
+                    # PC is locked/sleeping/shutting down: keep tunnel check quiet and never wake phone
+                    return dict(self._state)
+
                 if not was_connected or force_open:
+                    self._sleeping = False
                     ok, err = self._setup_tunnel(adb_bin, serial, open_browser=force_open or self.auto_open)
                     if ok:
                         log.info('ADB reverse ready on %s -> 127.0.0.1:%d', serial, self.port)
@@ -203,18 +209,25 @@ class AdbGuard:
 
     def reconnect(self, open_browser=True):
         """Force re-establishing reverse tunnel and optionally opening the page."""
+        with self._lock:
+            self._sleeping = False
         return self.sync_once(force_open=open_browser)
 
     def sleep_phone(self):
-        """Stop the fullscreen app and put the phone screen to sleep immediately."""
+        """Put the phone screen to sleep and stop the fullscreen app via fast detached ADB shell.
+
+        Dispatches `input keyevent 223; am force-stop ...` detached inside Android (~55ms)
+        so Windows shutdown/suspend cannot abort the sleep command before it completes.
+        """
         with self._lock:
+            self._sleeping = True
             adb_bin = self._state.get('adbPath') or find_adb(self.root)
             if not adb_bin:
                 return False
             serial = self._state.get('serial')
             if not serial:
                 try:
-                    res = self._run(adb_bin, ['devices'], timeout=3.0)
+                    res = self._run(adb_bin, ['devices'], timeout=1.5)
                     serial, state = pick_device(parse_devices(res.stdout), self.preferred_serial)
                     if state != 'device':
                         serial = None
@@ -223,9 +236,9 @@ class AdbGuard:
             if not serial:
                 return False
             try:
-                self._run(adb_bin, ['-s', serial, 'shell', 'am', 'force-stop', 'local.desktophub.office'], timeout=3.0)
-                self._run(adb_bin, ['-s', serial, 'shell', 'input', 'keyevent', 'KEYCODE_SLEEP'], timeout=3.0)
-                log.info('Put phone %s to sleep', serial)
+                cmd = "nohup sh -c 'input keyevent 223; am force-stop local.desktophub.office' >/dev/null 2>&1 &"
+                self._run(adb_bin, ['-s', serial, 'shell', cmd], timeout=2.5)
+                log.info('Put phone %s to sleep (detached fast dispatch)', serial)
                 return True
             except Exception as exc:
                 log.warning('Failed to sleep phone %s: %s', serial, exc)

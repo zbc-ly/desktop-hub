@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="docs/images/loft-day.png" alt="Desktop Hub · 阳光阁楼二次元 AI 桌面小屋" width="100%" />
+<img src="docs/images/loft-v3-rest.png" alt="Desktop Hub · 阳光共享办公阁楼 AI 桌面小屋" width="100%" />
 
-# Desktop Hub · 阳光阁楼二次元 AI 桌面小屋
+# Desktop Hub · 阳光共享办公阁楼
 
-**旧手机变身真实生活着的 AI 桌宠小屋 —— 9 层手绘阁楼场景 · 24h 昼夜连续光影 · 8 种窗外实况天气 · 逐帧行走/触屏拖拽 · 双机监控 · 无蓝牙电脑 USB 蓝牙耳机音频桥**
+**旧手机变身真实生活着的日系治愈系 AI 共享办公阁楼 —— 三固定工位 × 三独立休闲区 · 92 张分层透明素材 · 局部呼吸/抖耳/抚摸养成交互 · 24h 昼夜与 8 种窗外天气 · 双机监控 · 锁屏秒熄屏 · 无蓝牙电脑 USB 蓝牙耳机音频桥**
 
 [![Branch](https://img.shields.io/badge/branch-office--usb-c96b3b?style=flat-square&logo=git&logoColor=white)](https://github.com/zbc-ly/desktop-hub/tree/office-usb)
 [![Python](https://img.shields.io/badge/Python-3.12+-5e8450?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
@@ -12,9 +12,9 @@
 [![Android APK](https://img.shields.io/badge/Android%20Shell-15%20KB%20Native%20AudioTrack-a4c639?style=flat-square&logo=android&logoColor=white)](#4-红米-9a-旧手机端部署与原生沉浸全屏-apk)
 [![Tests](https://img.shields.io/badge/Unit%20Tests-14%2F14%20Passing-467837?style=flat-square)](#🧪-运行测试)
 
-**实拍场景切换：** [☀️ 白天晴朗](#preview-day) | [❄️ 雪夜胡桃木](#preview-night) | [🎬 移动与拖拽动图](#preview-motion) | [🌧 窗边天气日历](#preview-weather) | [📓 阁楼手账设置](#preview-settings) | [🚨 异常提醒](#preview-error)
+**实机场景切换：** [☀️ 全员休闲](#preview-rest) | [💻 全员办公](#preview-work) | [🌙 深夜睡眠](#preview-sleep) | [🎬 实机抚摸与互动动图](#preview-demo) | [🌧 黄昏小雨（部分工作）](#preview-dusk) | [🚨 等待确认 & 异常](#preview-wait-err) | [📱 红米 9A 实拍](#preview-live)
 
-[核心特性](#-核心特性) · [9 层渲染与角色系统](#-9-层分层渲染与桌宠角色系统) · [USB 蓝牙耳机音频桥](#-usb-蓝牙耳机音频桥为什么这么做--怎么实现的) · [系统架构](#-系统架构) · [快速上手](#-快速上手) · [接口与目录](#-接口与项目结构)
+[核心特性](#-核心特性) · [三工位 × 三休闲区与灵动引擎](#-三固定工位--三休闲区与灵动角色引擎) · [养成级分区触摸交互](#-养成级分区触摸与角色间联动) · [USB 蓝牙耳机音频桥](#-usb-蓝牙耳机音频桥为什么这么做--怎么实现的) · [系统架构](#-系统架构) · [快速上手](#-快速上手) · [接口与目录](#-接口与项目结构)
 
 </div>
 
@@ -22,123 +22,146 @@
 
 ## 🖼️ 实机效果画廊（点击上方目录或下方标题展开 / 折叠切换）
 
-> 以下全部为 **红米 9A（1600×720，20:9 横屏）** 物理真机运行实拍与实录，无任何后期 PS。
+> 以下均为 **1600×720（20:9 红米 9A 横屏）** 真实运行截图与物理真机触屏实录，支持三角色全部 **8 种工作/休息独立组合**。
 
-<a id="preview-day"></a>
+<a id="preview-rest"></a>
 <details open>
-<summary><b>☀️ 白天晴朗 · 轻量 NPC 名牌 + 严格对齐浅木监控栏（点击收起 / 展开）</b></summary>
+<summary><b>☀️ 全员清醒休闲 · 趴卧阅读 / 飘窗趴打掌机 / 深窝懒人沙发撸猫（点击收起 / 展开）</b></summary>
 <br />
 <p align="center">
-  <img src="docs/images/loft-day.png" alt="白天晴朗实拍" width="98%" />
+  <img src="docs/images/loft-v3-rest.png" alt="全员休闲实景" width="98%" />
 </p>
-<p align="center"><sub>清晨至午后明亮自然光、斜射窗格光斑、桌下三花猫打盹、轻量游戏 NPC 悬浮名牌、底部 20% 浅枫木对齐双机监控栏（已去除刷新率冗余信息）</sub></p>
+<p align="center"><sub>左侧 <b>Antigravity .85</b> 趴在软垫长椅翻看兔兔绘本；中央 <b>Antigravity .245</b> 趴在宽敞紫飘窗翘脚打掌机；右侧 <b>ChatGPT .85</b> 蜷腿深窝在橙色懒人沙发中轻抚三花猫（沙发前沿实心遮挡包裹）；三台笔记本平放合盖，桌沿三工位嵌灯显示「休息中」</sub></p>
 </details>
 
-<a id="preview-night"></a>
-<details>
-<summary><b>❄️ 雪夜模式 · 深胡桃木底栏 + 提灯暖光 + 窗外飘雪与月光（点击展开）</b></summary>
-<br />
-<p align="center">
-  <img src="docs/images/loft-night-snow.png" alt="雪夜胡桃木实拍" width="98%" />
-</p>
-<p align="center"><sub>雪花严格限制在透明窗洞后方（绝不穿透室内）；夜晚提灯自动点亮暖光晕，底部监控栏同步切换为深胡桃木暖棕配色，关灯不刺眼</sub></p>
-</details>
-
-<a id="preview-motion"></a>
+<a id="preview-work"></a>
 <details open>
-<summary><b>🎬 角色真实逐帧移动 & 300ms 触屏拾取拖拽实录（点击收起 / 展开）</b></summary>
+<summary><b>💻 全员办公 · 独立开盖笔记本 + 桌沿嵌入式指示灯 + 沙发独睡三花猫（点击收起 / 展开）</b></summary>
 <br />
 <p align="center">
-  <img src="docs/images/loft-walk-drag.gif" alt="角色行走与触屏拖拽实录 GIF" width="96%" />
+  <img src="docs/images/loft-v3-work.png" alt="全员办公实景" width="98%" />
 </p>
-<p align="center"><sub>真实 1600×720 触屏实录：逐帧步频奔跑 → 长按拾起 Codex 双脚离地悬空惯性摆动 → 靠近家具亮起暖色虚线高亮 → 松手重力下落屈膝缓冲 → 三花猫自主走近互动 → 主力机角色绕桌通道跑回工位办公</sub></p>
+<p align="center"><sub>收到真实 AI 任务后以 380ms 漫画烟雾/星光转场入座对应色系工位并开盖办公；ChatGPT .85 回到工位时，独立三花猫自动留在橙色懒人沙发上蜷睡；原木桌沿实时显示绿/蓝灯、耗时与细进度线</sub></p>
 </details>
 
-<a id="preview-weather"></a>
-<details>
-<summary><b>🌧 窗边天气日历 · 实时北京天气 + 3 日预报 + 8 种天气预览（点击展开）</b></summary>
+<a id="preview-demo"></a>
+<details open>
+<summary><b>🎬 红米 9A 物理真机实录 · 分区轻抚摸头 / 抬头微笑 / 举猫展示 / 实时工位联动（点击收起 / 展开）</b></summary>
 <br />
 <p align="center">
-  <img src="docs/images/loft-weather-calendar.png" alt="窗边天气日历弹窗" width="96%" />
+  <img src="docs/images/loft-v3-living-demo.gif" alt="红米 9A 实机灵动交互实录 GIF" width="96%" />
 </p>
-<p align="center"><sub>轻触落地窗或黑板天气胶囊即可打开窗边天气日历：支持中文城市切换（默认北京）与 8 种天气自由叠加任意昼夜时段</sub></p>
+<p align="center"><sub>红米 9A 1600×720 真机实录：长按左侧看书的 .85 抬头微笑回应 → 长按右侧懒人沙发 ChatGPT 微笑举起三花猫展示 → 轻抚工位 .245 与沙发 ChatGPT 头部触发闭眼折耳脸红享受 → 实时切换待确认提醒，全程零卡片弹跳、100% 实心不透明</sub></p>
 </details>
 
-<a id="preview-settings"></a>
+<a id="preview-sleep"></a>
 <details>
-<summary><b>📓 阁楼手账设置 · 帧率档位 / 特效质量 / 昼夜与天气预览 / 环境音（点击展开）</b></summary>
+<summary><b>🌙 深夜睡眠模式 · 长椅盖毯侧睡 / 飘窗横躺抱花枕 / 沙发依偎小猫 + 深胡桃木底栏（点击展开）</b></summary>
 <br />
 <p align="center">
-  <img src="docs/images/loft-notebook-settings.png" alt="阁楼手账设置弹窗" width="96%" />
+  <img src="docs/images/loft-v3-sleep-night.png" alt="深夜全员睡眠与胡桃木底栏" width="98%" />
 </p>
-<p align="center"><sub>内置 15 / 30 / 60 FPS 分档与特效质量开关，默认红米 30 FPS 低功耗长期常亮挂机</sub></p>
+<p align="center"><sub>长椅沿透视侧躺盖紫格子毯、飘窗横向舒展抱花朵抱枕、懒人沙发依偎三花猫入睡；夜晚落地灯与小台灯自动点亮暖光晕，底部双机栏同步切换深胡桃木暖棕配色，关灯不刺眼</sub></p>
 </details>
 
-<a id="preview-error"></a>
+<a id="preview-dusk"></a>
 <details>
-<summary><b>🚨 任务异常提醒 · 抱头晕眼动画 + 红色感叹号 + 图钉提醒纸（点击展开）</b></summary>
+<summary><b>🌧 黄昏小雨 · 2 人办公 + 1 人阅读 + 窗外斜雨与晚霞光影（点击展开）</b></summary>
 <br />
 <p align="center">
-  <img src="docs/images/loft-error-state.png" alt="任务异常状态实拍" width="96%" />
+  <img src="docs/images/loft-v3-dusk-rain.png" alt="黄昏小雨部分工作" width="98%" />
 </p>
-<p align="center"><sub>真实捕捉任务中断或异常状态：角色立刻切换抱头晕眼动画并冒出红色感叹号，点击查看报错详情并一键切到对应软件排查</sub></p>
+<p align="center"><sub>雨丝与玻璃水滴严格限制在透明窗洞后方（绝不穿透室内）；24 小时连续昼夜氛围可与 8 种天气自由叠加</sub></p>
+</details>
+
+<a id="preview-wait-err"></a>
+<details>
+<summary><b>🚨 等待确认 &amp; 任务异常 · 黄灯挥手提醒 + 红灯抱头晕眼（点击展开）</b></summary>
+<br />
+<p align="center">
+  <img src="docs/images/loft-v3-wait-err.png" alt="等待确认与异常状态" width="98%" />
+</p>
+<p align="center"><sub>精确区分 <code>waiting</code>（黄色指示灯 + 挥手 <code>!</code>）与 <code>error</code>（红色指示灯 + 抱头晕眼 <code>!</code>）；点击桌沿文字展开工作便签或红色图钉提醒纸</sub></p>
+</details>
+
+<a id="preview-live"></a>
+<details>
+<summary><b>📱 红米 9A 真实在线运行截屏 · 蓝牙传声已开启 + USB 实时双机监控（点击展开）</b></summary>
+<br />
+<p align="center">
+  <img src="docs/images/loft-v3-live-redmi.png" alt="红米 9A 真实在线运行截屏" width="98%" />
+</p>
+<p align="center"><sub>实机 1600×720 全屏运行：黑板实时显示北京天气、已连蓝牙传声状态与 USB 127.0.0.1 在线绿点，底部浮起圆角双行监控栏已去除冗余 Hz 显示</sub></p>
 </details>
 
 ---
 
-## 🎯 为什么做 `office-usb` 阳光阁楼版？
+## 🎯 为什么做 `office-usb` 阳光共享办公阁楼？
 
-公司工位往往有**内网隔离、不能外放声音、双机（主力机 + 副机）协同跑 AI 编程、以及台式机没有蓝牙**四大痛点。`office-usb` 把闲置旧手机（红米 9A，20:9 横屏）通过单根 USB 数据线变成一间**真实生活着的二次元 AI 桌面小屋**：
+公司工位往往有**内网隔离、不能外放声音、双机（主力机 + 副机）协同跑 AI 编程、台式机无蓝牙、以及锁屏离位需自动熄屏**五大痛点。`office-usb` 把闲置旧手机（红米 9A，20:9 横屏）通过单根 USB 数据线变成一间**有温度、有性格、真正生活着的二次元 AI 共享办公阁楼**：
 
-| 维度 | 传统监控仪表盘 | 阳光阁楼 AI 桌面小屋（当前版本） |
+| 维度 | 传统监控仪表盘 | 阳光共享办公阁楼（当前 V3 版本） |
 | :--- | :--- | :--- |
-| **日常观感** | 大面积深色卡片、割裂冰冷 | **80% 日系手绘治愈动态阁楼 + 20% 一体化木质桌沿底栏** |
-| **环境沉浸** | 静态固定背景 | **24 小时连续昼夜渐变 + 8 种窗外实时天气**（雨夜/雪夜/黄昏小雨自由组合） |
-| **AI 角色表现** | 静态卡片贴图 | **3 位独立角色 × 16 套逐帧动作**：起身→转身→逐帧走/跑→缓冲落座、绕桌避障、前后景真实遮挡 |
-| **交互体验** | 只能机械点按钮 | **桌宠级 300ms 触屏拎起拖拽**（悬空摆动、家具暖光高亮、落点自动互动）+ 点击状态文字弹工作便签 |
-| **夜间护眼** | 固定亮/暗色 | 提灯自动亮起暖光晕，**底栏自动切换深胡桃木色**，深夜柔和不刺眼 |
-| **无蓝牙电脑音频** | — | **USB 蓝牙耳机音频桥**：借红米蓝牙听电脑原声（48kHz PCM → A2DP AAC + Windows 静音键实时同步） |
+| **整体构图** | 割裂卡片、数据堆砌 | **一幅完整日系治愈手绘阁楼插画**，固定三工位 + 三独立休闲区 + 底部浮起圆角双机栏 |
+| **角色融合度** | 贴纸悬浮、穿模半透 | **100% 实心不透明** + 桌面/懒人沙发前沿真实物理遮挡 + 贴合透视的侧躺/横躺/趴卧/深窝坐姿 |
+| **生命感与灵性** | 静态图或整图缩放 | **Canvas 2D 局部动画**：底端锚定不悬空、胸肩独立呼吸、左右猫耳独立轻抖、耳尾次级摆动 |
+| **养成触摸交互** | 卡片高亮/机械弹跳 | **零卡片感分区手势**：轻抚摸头折耳脸红、拍猫耳惊讶、点看书抬头微笑、点撸猫举猫展示、**睡眠三段递进叫醒** |
+| **状态展示** | 头顶大面积气泡遮挡 | **原木桌沿嵌入式 6 色指示灯 + 细进度线**，点击展开胶带便签详情；底栏取消 Hz、昼夜自动换色 |
+| **电源与音频** | 手动开关、无蓝牙 | **Win+L 锁屏/关机 55ms 秒熄屏** + **USB 蓝牙耳机音频桥**（48kHz PCM → A2DP AAC + Windows 静音键同步） |
 
 ---
 
 ## ✨ 核心特性
 
-- **🏡 真实 9 层分层阁楼场景**：
-  - 窗外天空/日月星辰/流星/城市灯火/树影与 **8 种天气粒子（晴、阴、小雨、暴雨、雷雨闪电、下雪积雪、大雾、大风）** 严格渲染在透明窗洞后方，物理杜绝雨雪穿透室内。
-  - 天气数据由主力机后端 [server/weather.py](server/weather.py) 通过免 Key 的 Open-Meteo 代理缓存（20 分钟 TTL，默认 **北京**），红米 9A 仅靠 USB 无 Wi-Fi 也能实时同步。
-- **🐱 3 位辨识度鲜明的 AI 角色 + 桌下三花猫**：
-  - **`.245 Antigravity`**：白卫衣猫爪紫发猫耳娘；
-  - **`.85 Antigravity`**：薄荷针织衫 + 金星发卡紫发猫耳娘；
-  - **`.85 Codex`**：银发金桂冠白衣精灵娘；
-  - 各自拥有独立的双层状态机：真实业务态（思考 / 执行 / 冲刺 / 等待确认 / 完成 / 异常 / 离线）绝对优先，空闲时错峰自主生活（看窗听雨赏雪、浇水、翻书、逗猫、窝懒人沙发、深夜犯困睡觉）。
-  - 同步升级 [server/ai_tracker.py](server/ai_tracker.py)：支持 `waiting` 真实确认信号、精准动作分类，并修复单行 >256 KB 超大 JSONL 日志尾部截断问题。
-- **🏷️ 轻量游戏 NPC 悬浮信息 + 场景化弹窗**：
-  - 去掉厚重漫画框与彩色胶囊堆砌，空闲仅显示细描边名牌与偶发 `Zzz / ♪ / 🐟 / ☕` 图标；工作态显示半透精简条与 3px 进度线；移动/拖拽时自动隐去或精简。
-  - 6 类弹窗全部融入阁楼世界观：**窗边天气日历**、**阁楼手账设置**、**笔记本屏幕设备详情**、**胶带工作便签**、**红色图钉异常提醒**、**复古电子专注钟**。
-- **📊 底部 20% 昼夜自适应木质双机监控栏**：
-  - 严格 7 列对齐展示两台电脑的 `设备 IP`、`今日 Token (M)`、`CPU % + 主频/线程 + 极细使用率条`、`RAM % + 已用/总量 + 极细使用率条`、`今日最早开机时间`、`下行网速 / 磁盘写速` 与一键 **`显示桌面 (Win+D)`**。
-- **🎧 无蓝牙电脑 USB 蓝牙耳机音频桥（含 Windows 任务栏静音联动）**：
-  - 主力机无蓝牙也能用蓝牙耳机（实测 `beyerdynamic VERIO 200` A2DP AAC 立体声零电流声）：戴上即连、入盒即停、多点静音 2.5s 自动释放 A2DP、3 阶段 `4 B/s` 深空闲保活、以及 Windows 任务栏点击 `🔇 静音` 瞬间停推音频。
-- **🔋 开关机全自动电源联动 & 无黑窗托盘**：
-  - 主力机 [tray.py](tray.py) 监听 Win32 电源事件（开机自动亮屏打开、关机/休眠自动熄屏）；副机 [agent.py](agent.py) 支持打包为无 CMD 黑窗托盘 `hub-agent.exe`，均内置「☑ 开机自启动」。
+- **🏡 三固定工位 × 三独立休闲区（全部 8 种组合独立运行）**：
+  - **`Antigravity .245`（紫衣长发猫耳娘 · 活泼贪玩）**：左紫工位 ↔ 中央宽敞紫飘窗（趴卧翘脚打掌机、通关举手庆祝、横躺抱花朵抱枕熟睡）。
+  - **`Antigravity .85`（薄荷绿短发猫耳娘 · 安静温柔）**：中绿工位 ↔ 左侧软垫长椅（趴卧翻看兔兔绘本、侧躺刷手机、盖紫格子毯侧躺熟睡）。
+  - **`ChatGPT .85`（白衣银发精灵娘 · 慵懒优雅）**：右黄工位 ↔ 右侧橙色懒人沙发（蜷腿深窝撸三花猫、亲昵蹭猫、举猫展示、依偎小猫熟睡；去工位工作时三花猫自动留在沙发上蜷睡）。
+  - 全界面统一显示 **`ChatGPT`**，底层保留 `codex` 进程/日志/唤起协议 100% 兼容。
+- **⏱️ 真实任务驱动 + 20 秒工位防抖**：
+  - 真实业务态绝对优先：收到任务先闪 `!` → 380ms 漫画烟雾/星光转场回工位 → 独立开盖办公（双帧交替打字、看键盘、点鼠标、托腮思考、久坐伸懒腰活动肩膀、待确认挥手、异常抱头、完成比耶）。
+  - 连续任务不来回横跳，持续空闲 **20 秒** 后合盖并自然回到专属休闲区。
+- **🌤️ 24 小时连续昼夜 × 8 种窗外实况天气**：
+  - 晴、阴、小雨、暴雨、雷雨闪电、下雪积雪、大雾、大风均严格渲染在透明窗洞后方；窗外配备随风轻摆的阳光绿树冠、流动云层与夜间城市远景窗灯。
+  - 天气代理 [server/weather.py](server/weather.py) 支持 **Open-Meteo + `wttr.in` 免 Key 双源自动容灾**（45 分钟缓存，默认 **北京**），抗共享出口 IP 限流。
+- **🔒 锁屏 / 休眠 / 关机秒级手机熄屏**：
+  - [tray.py](tray.py) 注册 Win32 `WTSRegisterSessionNotification` 实时监听 `Win+L` 锁屏/解锁并提升系统关机优先级（`0x3FF`），配合 [server/adb_guard.py](server/adb_guard.py) **55ms 异步熄屏指令**与 `_sleeping` 防唤醒锁，确保电脑一锁屏或关机，红米 9A 立刻黑屏休眠，解锁/开机自动亮屏恢复。
+- **🎧 无蓝牙电脑 USB 蓝牙耳机音频桥（含 Windows 任务栏静音同步）**：
+  - 实测 `beyerdynamic VERIO 200` A2DP AAC 立体声零电流声：戴上即连、入盒即停、多点静音 2.5s 自动让位、深空闲 `4 B/s` 省电保活、任务栏点静音 `🔇` 瞬间停推。
 
 ---
 
-## 🧩 9 层分层渲染与桌宠角色系统
+## 🧩 三固定工位 × 三休闲区与灵动角色引擎
 
 ```text
-L1 天空远景层 (Canvas 15FPS) ──► 24h 连续插值天空、日月轨道、星辰闪烁、流星
-L2 天气粒子层 (Canvas 15FPS) ──► 晴云/斜雨/玻璃水滴/飘雪积雪/雾气/雷电（严格窗外）
-L3 窗外远景层 (Canvas 15FPS) ──► 远处城市窗灯 + 随风摇摆树冠剪影
-L4 室内建筑层 (Alpha WebP)   ──► 透明镂空木质阁楼底图（窗洞真透明）
-L5 家具遮挡层 (独立分层)      ──► 书架/绿植/提灯/电子钟/三花猫 + 桌面遮挡 + 沙发前缘遮挡
-L6 角色动画层 (GPU 30FPS)    ──► 3 位角色 × 16 套动作图集 + 绕桌寻路 + 300ms 触屏拖拽物理
-L7 前景装饰层 (Alpha WebP)   ──► 前景黑胶角与绿植景深
-L8 环境光影层 (Canvas 10FPS) ──► 随时间旋转的斜射光斑、尘埃、杯子热气、屏幕微光、提灯暖晕
-L9 轻量化 UI 层 (HTML/CSS)   ──► 游戏 NPC 悬浮名牌、墙面黑板控件、底部昼夜胡桃木双机栏
+L1-L3 窗外天空与天气 (Canvas 15FPS) ──► 24h 昼夜天空、日月星辰、阳光树冠/夜城窗灯、8 种窗外天气粒子
+L4    透明镂空阁楼主体 (Alpha WebP) ──► 固定书架、长椅、飘窗、懒人沙发、三把办公椅、原木长桌与三色桌垫
+L5    物理层级交错 (z=36..68)       ──► 飘窗(36) / 长椅(42) / 沙发人物(55) / 独立三花猫(56)
+                                        / 沙发前沿实心遮挡(57) / 办公人物(58) / 木桌遮挡(62) / 独立开合笔记本(68)
+L6    局部灵动渲染 (Canvas 30FPS)   ──► LivingCharacterRenderer：底端接触锚定 + 胸肩局部呼吸
+                                        + 左右猫耳独立轻抖 + 尾巴/发梢次级轻摆 + 视线微转 + 接触阴影
+L7    前景常春藤装饰 (Alpha WebP)   ──► 四角藤蔓景深
+L8    环境光影层 (Canvas 10FPS)     ──► 阳光光柱、浮尘、咖啡热气、屏幕面部微光、双灯暖晕（绝不透淡角色）
+L9    融入式 UI 层 (HTML/CSS)       ──► 窗台电子钟、黑板控制台、原木桌沿 6 色嵌灯栏、浮起圆角双机监控栏
 ```
 
-- **红米 9A 低功耗优化**：零重型游戏引擎、零 `backdrop-filter` 模糊、全部角色位移与拖拽走 GPU `translate3d`（零每帧 DOM 回流），角色 30 FPS / 天气 15 FPS / 光影 10 FPS 独立分频，全部 58 个视觉素材合计仅 **1.13 MB**。
+- **红米 9A 低功耗设计**：全套 V2/V3 场景、遮挡层、笔记本与三角色 92 张透明 WebP 合计仅 **1.9 MB**；零重型游戏引擎、零 CSS 整图缩放弹跳，角色 30 FPS / 窗外天气 15 FPS / 室内光影 10 FPS 独立分频。
+
+---
+
+## 🐾 养成级分区触摸与角色间联动
+
+保留原有全部业务交互（单击角色唤起对应软件、点桌沿看工作便签、点电脑看设备详情、点窗户看天气日历、点时钟进全屏专注钟、点灯开关暖光、点黑板控蓝牙与设置、点显示器图标执行 `Win+D`），并新增零卡片感的桌宠级反馈：
+
+| 手势 / 触发条件 | 角色实时灵动反馈 |
+| :--- | :--- |
+| **手指轻抚滑动（头/背部）** | 立即进入享受模式：闭眼微笑、双颊微红、猫耳/精灵耳轻压放松，持续抚摸保持响应 |
+| **双击 / 长按猫耳区域** | 双耳轻抖、略微惊讶地转头看你 |
+| **连续双击 / 长按熟睡角色** | **三段递进唤醒**：第 1 次轻皱眉动耳 → 第 2 次慢慢睁眼揉眼睛 → 第 3 次嘟嘴拉被子/抱花枕/抱猫遮脸抗议 |
+| **双击 / 长按看书中的 `.85`** | 从兔兔绘本抬起视线看向你，温柔微笑后再低头继续翻页 |
+| **双击 / 长按打游戏中的 `.245`** | 短暂分神俏皮看你一眼，随后回到掌机操作 |
+| **双击 / 长按懒人沙发 `ChatGPT`** | 轻点猫区域触发低头蹭猫；轻点头身则微笑**把三花猫举起展示给你看** |
+| **低频跨角色与环境联动** | 打哈欠偶尔互相传染、`.245` 游戏通关举手时邻居转头微笑、三花猫翻身叫唤时 `ChatGPT` 低头查看、下雨看窗外、雷雨闪电猫耳轻收、有人收到任务时闲置室友短暂看向她的工位 |
 
 ---
 
@@ -186,16 +209,16 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     subgraph Phone["📱 红米 9A（1600×720 20:9 横屏）"]
-        APK["15 KB 原生 WebView + AudioTrack APK<br/>local.desktophub.office/.Hub<br/>阳光阁楼 9 层渲染 · 蓝牙自动传声"]
+        APK["15 KB 原生 WebView + AudioTrack APK<br/>local.desktophub.office/.Hub<br/>阳光共享办公阁楼 · 蓝牙自动传声"]
         BT["🎧 蓝牙耳机<br/>A2DP AAC 立体声"]
         APK -- "蓝牙音频" --> BT
     end
 
     subgraph Primary["💻 主力机（.245 · Windows）"]
-        TRAY["tray.py 系统托盘 + PowerWatcher<br/>开关机/休眠自动亮熄屏 · 开机自启"]
-        API["FastAPI 本地回环服务<br/>仅绑定 127.0.0.1:8789<br/>Host/Origin 严格校验 · WS 1s 推送"]
-        ADB["AdbGuard 守护线程<br/>3s 拔插自愈 · adb reverse"]
-        LMON["本机采集 · 天气代理 · 音频桥<br/>CPU/RAM/IO/开机时间 · Antigravity<br/>CC-Switch SQLite · Open-Meteo 天气<br/>WASAPI Loopback + 静音键同步"]
+        TRAY["tray.py 托盘 + WTS 锁屏/电源监听<br/>Win+L/关机 55ms 熄屏 · 开机自启"]
+        API["FastAPI 本地回环服务<br/>仅绑定 127.0.0.1:8789<br/>Host/Origin 校验 · WS 1s 推送"]
+        ADB["AdbGuard 守护线程<br/>3s 拔插自愈 · adb reverse · 防误唤醒锁"]
+        LMON["本机采集 · 天气容灾代理 · 音频桥<br/>CPU/RAM/IO/开机时间 · Antigravity<br/>CC-Switch SQLite · Open-Meteo/wttr.in<br/>WASAPI Loopback + 静音键同步"]
         TRAY --> API
         TRAY --> ADB
         API --> LMON
@@ -203,7 +226,7 @@ flowchart LR
 
     subgraph Secondary["🖥️ 副机（.85 · Windows）"]
         AGENT["hub-agent.exe 无黑窗托盘<br/>0.0.0.0:8790 · 开机自启<br/>1s 后台缓存 · 0ms 响应"]
-        RMON["副机采集与切窗<br/>CPU/RAM/IO/开机时间<br/>Antigravity + Codex 日志<br/>CC-Switch SQLite · Win32 托盘唤醒"]
+        RMON["副机采集与切窗<br/>CPU/RAM/IO/开机时间<br/>Antigravity + ChatGPT(Codex) 日志<br/>CC-Switch SQLite · Win32 托盘唤醒"]
         AGENT --> RMON
     end
 
@@ -306,7 +329,7 @@ python -m venv .venv
 | :--- | :--- | :--- |
 | 主力机 `:8789` | `WS /ws` | 1 秒推送双机资源、AI 三角色状态/动作分类、今日 Token 与 ADB 状态 |
 | 主力机 `:8789` | `GET /api/health` | 本机/副机连通性、Token、AI 与 ADB 健康快照 |
-| 主力机 `:8789` | `GET /api/weather` · `POST /api/weather/config` | Open-Meteo 实时天气与 3 日预报代理（20 分钟缓存）及城市配置 |
+| 主力机 `:8789` | `GET /api/weather` · `POST /api/weather/config` | Open-Meteo + `wttr.in` 实时天气与 3 日预报代理（45 分钟缓存）及城市配置 |
 | 主力机 `:8789` | `POST /api/ai/focus` · `POST /api/ai/event` · `POST /api/ai/ack` | 唤起对应软件、接收 Hook 状态（含 `waiting`）、确认清除完成/异常 |
 | 主力机 `:8789` | `POST /api/desktop` | 触发主机或副机一键显示桌面（`Win+D`） |
 | 主力机 `:8789` | `GET /api/audio/status` · `GET /api/audio/stream` | WASAPI Loopback 48kHz 无损 PCM 音频流（含 Windows 静音键联动） |
@@ -316,33 +339,33 @@ python -m venv .venv
 
 ```text
 desktop-hub/
-├── tray.py                     # 主力机 Windows 托盘入口（电源联动 + 开机自启）
+├── tray.py                     # 主力机 Windows 托盘入口（WTS 锁屏/电源联动 + 开机自启）
 ├── agent.py                    # 副机无黑窗托盘探针（支持单文件 EXE 打包）
 ├── start.bat                   # 主力机一键启动脚本
 ├── office.example.json         # 双机与天气配置模板
 ├── tests.py                    # 单元测试套件（14 项全覆盖）
 ├── server/
 │   ├── main.py                 # FastAPI 本地回环服务、WS、天气与 PCM 音频流接口
-│   ├── weather.py              # Open-Meteo 免 Key 实时天气与 3 日预报缓存代理
+│   ├── weather.py              # Open-Meteo + wttr.in 免 Key 双源实时天气缓存代理
 │   ├── machine.py              # 本机 CPU/RAM/IO/开机时间/Token 采样
 │   ├── remote.py               # 副机 HTTP 拉取（3 次离线防抖）与配置读写
-│   ├── ai_tracker.py           # Antigravity + Codex 双通道追踪（支持超大行日志与 waiting）
+│   ├── ai_tracker.py           # Antigravity + ChatGPT(Codex) 双通道追踪（超大行日志 & waiting）
 │   ├── token_usage.py          # CC-Switch SQLite 只读统计与 10 分钟缓存
 │   ├── audio_bridge.py         # Windows WASAPI Loopback 音频桥 + 任务栏静音键同步
 │   ├── launcher.py             # Win32 托盘唤醒、强制置顶与 MSIX Codex 启动器
-│   ├── adb_guard.py            # USB ADB 断线自愈守护与手机亮/熄屏控制
+│   ├── adb_guard.py            # USB ADB 断线自愈守护与 55ms 锁屏/关机熄屏控制
 │   └── autostart.py            # Windows HKCU Run 注册表开机自启管理
 ├── web/
-│   ├── index.html              # 9 层阁楼场景、6 类场景化弹窗与昼夜木质双机底栏
+│   ├── index.html              # 阳光共享办公阁楼分层结构、桌沿嵌灯栏与浮起双机监控栏
 │   ├── app.js                  # 30/15/10 FPS 分频主循环、WS、音频桥与热点调度
-│   ├── css/                    # loft.css（NPC 名牌与昼夜底栏）+ overlays.css（手账/日历/便签）
-│   ├── js/                     # store / time-system / weather-system / room-nav / room-scene / character-fsm / ui-hud / ambient-audio
-│   └── assets/                 # manifest.json + 分层透明阁楼底图/遮挡层 + 3 角色 48 帧动作 + 三花猫
+│   ├── css/                    # loft.css（实心不透明与昼夜底栏）+ overlays.css（手账/日历/便签）
+│   ├── js/                     # station-fsm / living-character / social-director / room-scene / weather-system / time-system / ui-hud / store / ambient-audio
+│   └── assets/v2/              # manifest.json + 阁楼/桌面/沙发前沿遮挡 + 6 笔记本开合 + 3 角色全套卧姿与办公帧（92 张 WebP）
 ├── android/
 │   ├── Hub.java                # 15 KB 零 Gradle 原生沉浸全屏 + AudioTrack 蓝牙传声壳
 │   ├── AndroidManifest.xml     # 横屏锁定与硬件加速配置
 │   └── build.py                # 一键编译签名 APK 脚本
-└── docs/images/                # 真机实拍图、移动拖拽实录 GIF 与架构图
+└── docs/images/                # V3 实机场景图、触屏互动实录 GIF 与音频桥架构图
 ```
 
 ---
